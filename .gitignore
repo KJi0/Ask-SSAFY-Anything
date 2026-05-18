@@ -1,0 +1,24 @@
+# Build output
+target/
+build/
+out/
+
+# IDE settings
+.idea/
+*.iml
+.vscode/
+
+# Eclipse / STS local metadata
+.settings/
+
+# Logs
+*.log
+
+# Local environment files
+.env
+.env.*
+!.env.example
+
+# OS files
+.DS_Store
+Thumbs.db
