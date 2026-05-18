@@ -40,7 +40,7 @@ public class GeminiService {
         for (ChatMessage message : history) {
             contents.add(Map.of(
                     "role", toGeminiRole(message.role()),
-                    "parts", List.of(Map.of("text", message.text()))
+                    "parts", List.of(Map.of("text", message.content()))
             ));
         }
 

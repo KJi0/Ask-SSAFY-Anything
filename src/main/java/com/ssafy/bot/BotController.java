@@ -23,8 +23,9 @@ public class BotController {
     @GetMapping(value = "/ask", produces = MediaType.TEXT_PLAIN_VALUE)
     public String ask(@RequestParam String question, HttpSession session) {
         List<ChatMessage> history = history(session);
+
         history.add(new ChatMessage("user", question));
-        String answer = ragClientService.ask(question);
+        String answer = ragClientService.ask(history);
         history.add(new ChatMessage("model", answer));
         return answer;
     }
