@@ -1,0 +1,44 @@
+# Java / Spring build output
+target/
+*.class
+
+# Logs
+*.log
+logs/
+
+# Environment variables / secrets
+.env
+*.env
+chatbot_mvp/.env
+chatbot_mvp/servers/.env
+
+# Python virtual environments
+venv/
+.venv/
+env/
+chatbot_mvp/venv/
+chatbot_mvp/.venv/
+chatbot_mvp/servers/venv/
+chatbot_mvp/servers/.venv/
+chatbot_mvp/servers/ssafybot/
+
+# Python cache / test cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# ChromaDB / generated RAG indexes
+chroma_data/
+chatbot_mvp/chroma_data/
+chatbot_mvp/servers/chroma_data/
+chatbot_mvp/data/_processed/
+
+# IDE local metadata
+.idea/
+*.iml
+
+# OS files
+.DS_Store
+Thumbs.db

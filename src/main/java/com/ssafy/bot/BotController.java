@@ -13,10 +13,10 @@ import java.util.List;
 @RestController
 public class BotController {
 
-    private final GeminiService geminiService;
+    private final RagClientService ragClientService;
 
-    public BotController(GeminiService geminiService) {
-        this.geminiService = geminiService;
+    public BotController(RagClientService ragClientService) {
+        this.ragClientService = ragClientService;
     }
 
     @ResponseBody
@@ -24,7 +24,7 @@ public class BotController {
     public String ask(@RequestParam String question, HttpSession session) {
         List<ChatMessage> history = history(session);
         history.add(new ChatMessage("user", question));
-        String answer = geminiService.ask(history);
+        String answer = ragClientService.ask(question);
         history.add(new ChatMessage("model", answer));
         return answer;
     }
