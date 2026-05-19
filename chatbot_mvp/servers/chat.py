@@ -11,7 +11,7 @@ from retriever import fetch_candidates, pick_relevant, format_context
 log = logging.getLogger(__name__)
 router = APIRouter()
 
-WEB_SEARCH_THRESHOLD = 0.5
+WEB_SEARCH_THRESHOLD = 0.65
 
 
 class ChatMessage(BaseModel):
@@ -66,7 +66,11 @@ async def integrated_chat(
     log.info("[RAG] 쿼리: '%s...' | 후보=%d, 채택=%d, 최고유사도=%.4f, 문서사용=%s",
              query[:50], len(candidates), len(picked), best_score, has_context)
 
-    # 프롬프트 구성
+    # 1. 내부 문서(RAG)로 먼저 시도
+    answer = ""
+    source_tag = ""
+    fallback_to_web = False
+
     if has_context:
         context    = "\n\n".join(format_context(p) for p in picked[:n_results])
         source_tag = ", ".join(sorted({p["source"] for p in picked}))
@@ -77,7 +81,7 @@ async def integrated_chat(
 - [참고 자료]에 포함된 사람들의 대화 문맥, 추측, 의견을 종합하여 답변을 생성하세요. 정확한 팩트가 아니더라도 대화방의 분위기나 사람들의 생각을 전달해주면 됩니다.
 - 질문에 대한 명확한 답이 없더라도, "대화 내역에 따르면 확실히 알려진 바는 없으나~", "사람들의 추측으로는~"과 같이 유연하게 답변을 구성하세요.
 - 채팅 말투(초성, 은어, 구어체 등)를 그대로 출력하지 마시고, 정중하고 자연스러운 문장으로 요약 및 재작성하세요.
-- [참고 자료]에 질문과 관련된 주제나 단어가 **아예 존재하지 않을 때만** "내부 문서에서 찾을 수 없습니다"라고 하고 웹 검색을 권유하세요.
+- [참고 자료]에 질문과 관련된 주제나 단어가 **아예 존재하지 않을 때만** "내부 문서에서 찾을 수 없습니다"라고만 출력하세요.
 - 답변은 한국어로 작성하세요.
 
 [참고 자료]
@@ -87,13 +91,34 @@ async def integrated_chat(
 {query}
 """.strip()
 
-    else:
+        try:
+            if req and req.history and len(req.history) > 1:
+                gemini_history = _to_gemini_history(req.history[:-1])
+                chat_session   = models.gemini_client.start_chat(history=gemini_history)
+                res = chat_session.send_message(prompt)
+            else:
+                res = models.gemini_client.generate_content(prompt)
+            
+            answer = getattr(res, "text", "") or ""
+            
+            # 내부 문서로 답변을 찾을 수 없는 경우 Fallback 플래그 설정
+            if "내부 문서에서 찾을 수 없습니다" in answer:
+                fallback_to_web = True
+                log.info("[RAG] 내부 문서에서 답변을 찾지 못해 자동 웹 검색으로 전환합니다.")
+
+        except Exception as exc:
+            log.exception("Gemini 호출 실패: %s", exc)
+            return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
+
+    # 2. 내부 문서가 부족하거나 답변 생성에 실패한 경우 웹 검색 Fallback
+    if not has_context or fallback_to_web:
         web_context = _web_search(query)
         if web_context:
             source_tag = "Web Search"
             prompt = f"""
 당신은 Q&A 챗봇입니다. 내부 문서에서 관련 정보를 찾지 못해 웹 검색 결과를 참고합니다.
 아래 검색 결과를 바탕으로 한국어로 자연스럽게 답변하고, 출처 링크도 알려주세요.
+만약 검색 결과가 질문과 전혀 무관하다면, 검색 결과를 무시하고 당신의 기본 지식을 바탕으로 답변하세요.
 
 [웹 검색 결과]
 {web_context}
@@ -105,19 +130,20 @@ async def integrated_chat(
             source_tag = "Gemini"
             prompt = f"다음 질문에 한국어로 답변하세요: {query}"
 
-    try:
-        if req and req.history and len(req.history) > 1:
-            gemini_history = _to_gemini_history(req.history[:-1])
-            chat_session   = models.gemini_client.start_chat(history=gemini_history)
-            res = chat_session.send_message(prompt)
-        else:
-            res = models.gemini_client.generate_content(prompt)
+        try:
+            if req and req.history and len(req.history) > 1:
+                gemini_history = _to_gemini_history(req.history[:-1])
+                chat_session   = models.gemini_client.start_chat(history=gemini_history)
+                res = chat_session.send_message(prompt)
+            else:
+                res = models.gemini_client.generate_content(prompt)
+            
+            answer = getattr(res, "text", "") or ""
+            
+        except Exception as exc:
+            log.exception("Gemini 호출 실패: %s", exc)
+            return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
 
-    except Exception as exc:
-        log.exception("Gemini 호출 실패: %s", exc)
-        return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
-
-    answer = getattr(res, "text", "") or ""
     log.info("[응답] source=%s | %s...", source_tag, answer[:80])
 
     payload = {"answer": answer, "source": source_tag}
@@ -131,7 +157,7 @@ async def integrated_chat(
 def _web_search(query: str, max_results: int = 3) -> str:
     try:
         with DDGS() as ddgs:
-            results = list(ddgs.text(query, max_results=max_results))
+            results = list(ddgs.text(query, region="kr-kr", max_results=max_results))
         if not results:
             return ""
         return "\n\n".join(
