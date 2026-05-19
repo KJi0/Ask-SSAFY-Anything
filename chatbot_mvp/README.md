@@ -15,10 +15,16 @@ This directory contains the Python RAG server used by the Spring Boot chatbot.
 ```text
 chatbot_mvp/
 +-- data/
-|   +-- *.pdf
-+-- servers/
-    +-- main.py
-    +-- requirements.txt
+|   └── *.pdf
+└── servers/
+    ├── requirements.txt
+    ├── main.py        # 진입점, 라우터 등록
+    ├── config.py      # 환경변수, 상수
+    ├── models.py      # 전역 모델 인스턴스
+    ├── chunker.py     # 파싱, 청킹, Q&A 페어링
+    ├── indexer.py     # 색인 관리 (증분 업데이트 핵심)
+    ├── retriever.py   # 검색 로직
+    └── chat.py    # /chat, /integrated-chat
 ```
 
 Generated folders such as `chroma_data/`, `data/_processed/`, virtual environments, and Python caches are ignored by Git.

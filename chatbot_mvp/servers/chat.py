@@ -11,7 +11,7 @@ from retriever import fetch_candidates, pick_relevant, format_context
 log = logging.getLogger(__name__)
 router = APIRouter()
 
-WEB_SEARCH_THRESHOLD = 0.75
+WEB_SEARCH_THRESHOLD = 0.5
 
 
 class ChatMessage(BaseModel):

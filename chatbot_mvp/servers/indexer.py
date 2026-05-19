@@ -239,7 +239,8 @@ def incremental_update() -> None:
     surviving = [r for r in cached_records if r.get("source") not in removed + changed]
     all_records = surviving + new_records
     save_cache(current_manifest, all_records)
-    log.info("증분 업데이트 완료: 전체 %d개 레코드", len(models.collection.count() if models.collection else 0))
+    # log.info("증분 업데이트 완료: 전체 %d개 레코드", len(models.collection.count() if models.collection else 0))
+    log.info("증분 업데이트 완료: 전체 %d개 레코드", models.collection.count() if models.collection else 0)
 
 
 def load_index() -> None:
