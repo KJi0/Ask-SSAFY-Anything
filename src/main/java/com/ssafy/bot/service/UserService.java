@@ -4,21 +4,26 @@ import com.ssafy.bot.domain.AuthProvider;
 import com.ssafy.bot.domain.User;
 import com.ssafy.bot.dto.SignupRequest;
 import com.ssafy.bot.exception.DuplicateEmailException;
+import com.ssafy.bot.exception.InvalidCredentialsException;
+import com.ssafy.bot.repository.UserRepository;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Locale;
-import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class UserService {
 
+    private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
-    private final Map<String, User> usersByEmail = new ConcurrentHashMap<>();
+
+    public UserService(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
 
     public User signup(SignupRequest request) {
         String email = normalizeEmail(request.email());
@@ -35,13 +40,27 @@ public class UserService {
                 null
         );
 
-        usersByEmail.compute(email, (key, existing) -> {
-            if (existing != null && !existing.isDeleted()) {
-                throw new DuplicateEmailException(email);
-            }
-            return user;
-        });
+        try {
+            return userRepository.save(user);
+        } catch (DuplicateKeyException e) {
+            throw new DuplicateEmailException(email);
+        }
+    }
+
+    public User authenticate(String email, String password) {
+        User user = userRepository.findActiveByEmail(normalizeEmail(email))
+                .orElseThrow(InvalidCredentialsException::new);
+
+        if (!passwordEncoder.matches(password, user.password())) {
+            throw new InvalidCredentialsException();
+        }
+
         return user;
+    }
+
+    public User findActiveById(String userId) {
+        return userRepository.findActiveById(userId)
+                .orElseThrow(InvalidCredentialsException::new);
     }
 
     private String normalizeEmail(String email) {

@@ -66,7 +66,7 @@ function formatSignupError(data) {
 
 function sendMessage() {
     const inputElement = document.getElementById("user-input");
-    const userMessage = inputElement.value;
+    const userMessage = inputElement.value.trim(); // 공백 처리
 
     if (userMessage === "") return;
 
