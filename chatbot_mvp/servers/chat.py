@@ -1,0 +1,166 @@
+import logging
+from typing import Optional
+
+from duckduckgo_search import DDGS
+from fastapi import APIRouter, Body, Query, Request
+from pydantic import BaseModel
+
+import models
+from retriever import fetch_candidates, pick_relevant, format_context
+
+log = logging.getLogger(__name__)
+router = APIRouter()
+
+WEB_SEARCH_THRESHOLD = 0.75
+
+
+class ChatMessage(BaseModel):
+    role: str       # "user" | "model"
+    content: str
+
+
+class ChatReq(BaseModel):
+    message: Optional[str] = None
+    history: Optional[list[ChatMessage]] = None
+
+
+# ── /chat ────────────────────────────────────────────────
+@router.post("/chat")
+def chat(req: ChatReq):
+    """Gemini에 직접 질문합니다 (RAG 없음)."""
+    try:
+        if req.history:
+            gemini_history = _to_gemini_history(req.history[:-1])
+            last_message   = req.history[-1].content
+            chat_session   = models.gemini_client.start_chat(history=gemini_history)
+            res = chat_session.send_message(last_message)
+        else:
+            res = models.gemini_client.generate_content(req.message or "")
+        return {"answer": getattr(res, "text", "") or ""}
+    except Exception as exc:
+        log.exception("Gemini chat 호출 실패: %s", exc)
+        return {"answer": f"Gemini API 호출에 실패했습니다: {exc}"}
+
+
+# ── /integrated-chat ─────────────────────────────────────
+@router.post("/integrated-chat")
+async def integrated_chat(
+    request: Request,
+    req: Optional[ChatReq] = Body(None),
+    message: Optional[str] = Query(None),
+    n_results: int = Query(3, ge=1, le=20),
+    debug: bool    = Query(False),
+):
+    """RAG(검색 + 생성) 통합 채팅. 문서 없으면 DuckDuckGo 웹 검색으로 fallback."""
+
+    query = _last_user_message(req) or message or ""
+    if not query.strip():
+        return {"answer": "message is required.", "source": None}
+
+    # RAG 검색
+    candidates = fetch_candidates(query, n_results)
+    picked     = pick_relevant(candidates, n_results)
+    best_score = picked[0]["similarity"] if picked else 0.0
+    has_context = best_score >= WEB_SEARCH_THRESHOLD
+
+    log.info("[RAG] 쿼리: '%s...' | 후보=%d, 채택=%d, 최고유사도=%.4f, 문서사용=%s",
+             query[:50], len(candidates), len(picked), best_score, has_context)
+
+    # 프롬프트 구성
+    if has_context:
+        context    = "\n\n".join(format_context(p) for p in picked[:n_results])
+        source_tag = ", ".join(sorted({p["source"] for p in picked}))
+        prompt = f"""
+당신은 Q&A 챗봇입니다. 아래 [참고 자료]를 바탕으로 질문에 완성된 문장으로 답변하세요.
+
+규칙:
+- 카톡 말투("그렇죠..?", "아 아닐수도있나" 등 구어체/불완전한 문장)는 그대로 쓰지 마세요.
+- 참고 자료의 내용을 바탕으로 정확하고 자연스러운 문장으로 재작성하세요.
+- 참고 자료에 관련 내용이 없으면 "내부 문서에서 찾을 수 없습니다"라고만 하고, 웹 검색을 권유하세요.
+- 답변은 한국어로 작성하세요.
+
+[참고 자료]
+{context}
+
+[질문]
+{query}
+""".strip()
+
+    else:
+        web_context = _web_search(query)
+        if web_context:
+            source_tag = "Web Search"
+            prompt = f"""
+당신은 Q&A 챗봇입니다. 내부 문서에서 관련 정보를 찾지 못해 웹 검색 결과를 참고합니다.
+아래 검색 결과를 바탕으로 한국어로 자연스럽게 답변하고, 출처 링크도 알려주세요.
+
+[웹 검색 결과]
+{web_context}
+
+[질문]
+{query}
+""".strip()
+        else:
+            source_tag = "Gemini"
+            prompt = f"다음 질문에 한국어로 답변하세요: {query}"
+
+    try:
+        if req and req.history and len(req.history) > 1:
+            gemini_history = _to_gemini_history(req.history[:-1])
+            chat_session   = models.gemini_client.start_chat(history=gemini_history)
+            res = chat_session.send_message(prompt)
+        else:
+            res = models.gemini_client.generate_content(prompt)
+
+    except Exception as exc:
+        log.exception("Gemini 호출 실패: %s", exc)
+        return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
+
+    answer = getattr(res, "text", "") or ""
+    log.info("[응답] source=%s | %s...", source_tag, answer[:80])
+
+    payload = {"answer": answer, "source": source_tag}
+    if debug:
+        payload["candidates"] = _debug_list(candidates)
+        payload["picked"]     = _debug_list(picked)
+    return payload
+
+
+# ── 헬퍼 ─────────────────────────────────────────────────
+def _web_search(query: str, max_results: int = 3) -> str:
+    try:
+        with DDGS() as ddgs:
+            results = list(ddgs.text(query, max_results=max_results))
+        if not results:
+            return ""
+        return "\n\n".join(
+            f"[{r['title']}]({r['href']})\n{r['body']}"
+            for r in results
+        )
+    except Exception as exc:
+        log.warning("웹 검색 실패: %s", exc)
+        return ""
+
+
+def _last_user_message(req: Optional[ChatReq]) -> str:
+    if not req:
+        return ""
+    if req.history:
+        for msg in reversed(req.history):
+            if msg.role == "user":
+                return msg.content
+    return req.message or ""
+
+
+def _to_gemini_history(messages: list[ChatMessage]) -> list[dict]:
+    return [
+        {"role": msg.role, "parts": [msg.content]}
+        for msg in messages
+    ]
+
+
+def _debug_list(items: list[dict]) -> list[dict]:
+    return [
+        {"source": c["source"], "kind": c["kind"], "similarity": round(c["similarity"], 4)}
+        for c in items
+    ]

@@ -1,0 +1,20 @@
+# FastAPI server
+fastapi~=0.123.0
+uvicorn~=0.38.0
+
+# RAG / vector search
+sentence-transformers~=5.1.2
+hf_xet~=1.2.0
+chromadb~=1.3.5
+pydantic~=2.12.5
+torch~=2.9.0
+
+# Gemini API
+google-generativeai~=0.8.5
+
+# PDF and file upload handling
+pypdf~=6.4.0
+python-multipart~=0.0.20
+
+# Web search
+duckduckgo-search~=8.1.1
