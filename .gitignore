@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Java / Spring build output
 target/
 *.class
@@ -38,6 +39,28 @@ chatbot_mvp/data/_processed/
 # IDE local metadata
 .idea/
 *.iml
+=======
+# Build output
+target/
+build/
+out/
+
+# IDE settings
+.idea/
+*.iml
+.vscode/
+
+# Eclipse / STS local metadata
+.settings/
+
+# Logs
+*.log
+
+# Local environment files
+.env
+.env.*
+!.env.example
+>>>>>>> ef605c86080681fbea92c49d031c5796b188675c
 
 # OS files
 .DS_Store
