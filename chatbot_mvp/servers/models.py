@@ -4,6 +4,7 @@ lifespan 이벤트에서 init_models()를 호출해 초기화합니다.
 """
 import logging
 import numpy as np
+import torch
 from sentence_transformers import SentenceTransformer, CrossEncoder
 import google.generativeai as genai
 
@@ -30,6 +31,16 @@ collection = None   # chromadb.Collection
 question_template_embeddings: np.ndarray | None = None
 
 
+# ── 디바이스 감지 ────────────────────────────────────────
+def _get_device() -> str:
+    if torch.cuda.is_available():
+        name = torch.cuda.get_device_name(0)
+        log.info("GPU 감지: %s → cuda 사용", name)
+        return "cuda"
+    log.info("GPU 없음 → cpu 사용")
+    return "cpu"
+
+
 # ── 초기화 ───────────────────────────────────────────────
 def init_models() -> None:
     """서버 시작 시 1회 호출 — 모든 모델과 Gemini 클라이언트를 로드합니다."""
@@ -44,13 +55,15 @@ def init_models() -> None:
     log.info("Gemini 모델 선택: %s", resolved)
     gemini_client = genai.GenerativeModel(resolved)
 
-    log.info("임베딩 모델 로딩 중...")
-    rag_model   = SentenceTransformer(RAG_MODEL_NAME)
-    chunk_model = SentenceTransformer(SEMANTIC_CHUNK_MODEL)
+    device = _get_device()
+
+    log.info("임베딩 모델 로딩 중... (device=%s)", device)
+    rag_model   = SentenceTransformer(RAG_MODEL_NAME,       device=device)
+    chunk_model = SentenceTransformer(SEMANTIC_CHUNK_MODEL, device=device)
 
     log.info("Q&A 페어링 모델 로딩: bi=%s, cross=%s", QA_BI_ENCODER_MODEL, QA_CROSS_ENCODER_MODEL)
-    qa_bi_encoder    = SentenceTransformer(QA_BI_ENCODER_MODEL)
-    qa_cross_encoder = CrossEncoder(QA_CROSS_ENCODER_MODEL)
+    qa_bi_encoder    = SentenceTransformer(QA_BI_ENCODER_MODEL,  device=device)
+    qa_cross_encoder = CrossEncoder(QA_CROSS_ENCODER_MODEL,      device=device)
 
     question_template_embeddings = _normalize(
         chunk_model.encode(QUESTION_TEMPLATES, batch_size=ENCODE_BATCH)
