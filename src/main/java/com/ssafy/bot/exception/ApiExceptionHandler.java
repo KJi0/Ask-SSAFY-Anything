@@ -18,6 +18,18 @@ public class ApiExceptionHandler {
         return new ErrorResponse("DUPLICATE_EMAIL", exception.getMessage(), List.of());
     }
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse handleInvalidCredentials(InvalidCredentialsException exception) {
+        return new ErrorResponse("INVALID_CREDENTIALS", exception.getMessage(), List.of());
+    }
+
+    @ExceptionHandler(InvalidRefreshTokenException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse handleInvalidRefreshToken(InvalidRefreshTokenException exception) {
+        return new ErrorResponse("INVALID_REFRESH_TOKEN", exception.getMessage(), List.of());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleValidation(MethodArgumentNotValidException exception) {
@@ -26,7 +38,7 @@ public class ApiExceptionHandler {
                 .stream()
                 .map(this::toFieldValidationError)
                 .toList();
-        return new ErrorResponse("VALIDATION_ERROR", "Invalid signup request", fields);
+        return new ErrorResponse("VALIDATION_ERROR", "Invalid request", fields);
     }
 
     private FieldValidationError toFieldValidationError(FieldError error) {

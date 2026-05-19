@@ -48,6 +48,10 @@ public class JwtService {
         return encodedHeader + "." + encodedPayload + "." + signature;
     }
 
+    public long accessTokenExpirationSeconds() {
+        return accessTokenExpirationSeconds;
+    }
+
     private String encode(String value) {
         return BASE64_URL_ENCODER.encodeToString(value.getBytes(StandardCharsets.UTF_8));
     }
