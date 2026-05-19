@@ -2,6 +2,8 @@ package com.ssafy.bot.controller;
 
 import com.ssafy.bot.dto.ChatMessage;
 import com.ssafy.bot.service.GeminiService;
+import com.ssafy.bot.service.RagClientService;
+
 import jakarta.servlet.http.HttpSession;
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;

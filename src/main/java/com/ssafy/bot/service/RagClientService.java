@@ -1,4 +1,4 @@
-package com.ssafy.bot;
+package com.ssafy.bot.service;
 
 import java.util.List;
 
@@ -8,6 +8,8 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
+
+import com.ssafy.bot.dto.ChatMessage;
 
 @Service
 public class RagClientService {
@@ -25,22 +27,7 @@ public class RagClientService {
                 .build();
         this.resultsCount = resultsCount;
     }
-/*
-    public String ask(String question) {
-        if (question == null || question.isBlank()) {
-            return "";
-        }
 
-        try {
-            RagResponse response = client.post()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/integrated-chat")
-                            .queryParam("n_results", resultsCount)
-                            .queryParam("message", question)
-                            .build())
-                    .retrieve()
-                    .body(RagResponse.class);
-*/
     public String ask(List<ChatMessage> history) {
         if (history == null || history.isEmpty()) {
             return "";
@@ -48,20 +35,7 @@ public class RagClientService {
         System.out.println("[DEBUG] history size: " + history.size());
         System.out.println("[DEBUG] requestBody: " + new RagRequest(history));
         
-//        try {
-//            RagRequest requestBody = new RagRequest(history);
-// 
-//            RagResponse response = client.post()
-//                    .uri(uriBuilder -> uriBuilder
-//                            .path("/integrated-chat")
-//                            .queryParam("n_results", resultsCount)
-//                            .build())
-//                    .contentType(MediaType.APPLICATION_JSON)
-//                    .body(requestBody)
-//                    .retrieve()
-//                    .body(RagResponse.class);
         try {
-            // RagRequest requestBody = new RagRequest(history);
             var requestBody = new java.util.HashMap<String, Object>();
             requestBody.put("history", history);
             
