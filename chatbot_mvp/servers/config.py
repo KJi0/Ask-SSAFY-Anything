@@ -46,7 +46,7 @@ QA_CROSS_ENCODER_MODEL  = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 # ── 청킹 ────────────────────────────────────────────────
 CHUNK_SIZE    = 500
 OVERLAP       = 150
-ENCODE_BATCH  = 64
+ENCODE_BATCH  = 2048
 
 # ── 검색 / Q&A 페어링 ────────────────────────────────────
 SIMILARITY_THRESHOLD  = 0.50
