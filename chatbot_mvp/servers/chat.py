@@ -7,6 +7,9 @@ from pydantic import BaseModel
 
 import models
 from retriever import fetch_candidates, pick_relevant, format_context
+import requests
+from bs4 import BeautifulSoup
+import re
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -54,27 +57,61 @@ async def integrated_chat(
     """RAG(검색 + 생성) 통합 채팅. 문서 없으면 DuckDuckGo 웹 검색으로 fallback."""
 
     query = _last_user_message(req) or message or ""
+    answer = ""
     if not query.strip():
         return {"answer": "message is required.", "source": None}
 
-    # RAG 검색
-    candidates = fetch_candidates(query, n_results)
-    picked     = pick_relevant(candidates, n_results)
-    best_score = picked[0]["similarity"] if picked else 0.0
-    has_context = best_score >= WEB_SEARCH_THRESHOLD
-
-    log.info("[RAG] 쿼리: '%s...' | 후보=%d, 채택=%d, 최고유사도=%.4f, 문서사용=%s",
-             query[:50], len(candidates), len(picked), best_score, has_context)
-
-    # 1. 내부 문서(RAG)로 먼저 시도
-    answer = ""
+    # For debug
+    candidates, picked = [], []
     source_tag = ""
-    fallback_to_web = False
 
-    if has_context:
-        context    = "\n\n".join(format_context(p) for p in picked[:n_results])
-        source_tag = ", ".join(sorted({p["source"] for p in picked}))
+    # 1. SSAFY 공식 사이트 크롤링
+    log.info("[RAG] 1단계: SSAFY 공식 사이트 게시판 크롤링")
+    ssafy_context = _ssafy_integrated_crawl(query, max_results=5)
+    
+    if ssafy_context:
+        source_tag = "ssafy.com (Crawled)"
         prompt = f"""
+당신은 Q&A 챗봇입니다. 아래 [참고 자료]는 SSAFY 게시판을 직접 크롤링한 결과입니다. 이를 바탕으로 질문에 답변하세요.
+
+규칙:
+- 참고 자료의 내용을 바탕으로 정확하고 자연스러운 문장으로 답변하세요.
+- 참고 자료에 관련 내용이 없으면 "게시판에서 관련 정보를 찾을 수 없습니다."라고만 출력하세요.
+- 답변은 한국어로 작성하세요.
+
+[참고 자료]
+{ssafy_context}
+
+[질문]
+{query}
+""".strip()
+        try:
+            if req and req.history and len(req.history) > 1:
+                gemini_history = _to_gemini_history(req.history[:-1])
+                chat_session   = models.gemini_client.start_chat(history=gemini_history)
+                res = chat_session.send_message(prompt)
+            else:
+                res = models.gemini_client.generate_content(prompt)
+            answer = getattr(res, "text", "") or ""
+        except Exception as exc:
+            log.exception("Gemini 호출 실패: %s", exc)
+            return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
+
+    # 2. 벡터 DB 검색 (조건문 수정: 1단계 프롬프트와 동일한 문구로 체크)
+    if not answer or "게시판에서 관련 정보를 찾을 수 없습니다" in answer:
+        log.info("[RAG] 2단계: 내부 문서(Vector DB) 검색")
+        candidates = fetch_candidates(query, n_results)
+        picked = pick_relevant(candidates, n_results)
+        best_score = picked[0]["similarity"] if picked else 0.0
+        has_vdb_context = best_score >= WEB_SEARCH_THRESHOLD
+
+        log.info("[RAG] 쿼리: '%s...' | 후보=%d, 채택=%d, 최고유사도=%.4f, 문서사용=%s",
+                 query[:50], len(candidates), len(picked), best_score, has_vdb_context)
+
+        if has_vdb_context:
+            context    = "\n\n".join(format_context(p) for p in picked[:n_results])
+            source_tag = ", ".join(sorted({p["source"] for p in picked}))
+            prompt = f"""
 당신은 오픈채팅방 대화 내역 기반 Q&A 챗봇입니다. 아래 [참고 자료]는 실제 채팅방 대화 기록입니다. 이를 바탕으로 질문에 답변하세요.
 
 규칙:
@@ -90,29 +127,24 @@ async def integrated_chat(
 [질문]
 {query}
 """.strip()
+            try:
+                if req and req.history and len(req.history) > 1:
+                    gemini_history = _to_gemini_history(req.history[:-1])
+                    chat_session   = models.gemini_client.start_chat(history=gemini_history)
+                    res = chat_session.send_message(prompt)
+                else:
+                    res = models.gemini_client.generate_content(prompt)
+                answer = getattr(res, "text", "") or ""
+            except Exception as exc:
+                log.exception("Gemini 호출 실패: %s", exc)
+                return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
+        else:
+            answer = "내부 문서에서 찾을 수 없습니다"
 
-        try:
-            if req and req.history and len(req.history) > 1:
-                gemini_history = _to_gemini_history(req.history[:-1])
-                chat_session   = models.gemini_client.start_chat(history=gemini_history)
-                res = chat_session.send_message(prompt)
-            else:
-                res = models.gemini_client.generate_content(prompt)
-            
-            answer = getattr(res, "text", "") or ""
-            
-            # 내부 문서로 답변을 찾을 수 없는 경우 Fallback 플래그 설정
-            if "내부 문서에서 찾을 수 없습니다" in answer:
-                fallback_to_web = True
-                log.info("[RAG] 내부 문서에서 답변을 찾지 못해 자동 웹 검색으로 전환합니다.")
-
-        except Exception as exc:
-            log.exception("Gemini 호출 실패: %s", exc)
-            return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
-
-    # 2. 내부 문서가 부족하거나 답변 생성에 실패한 경우 웹 검색 Fallback
-    if not has_context or fallback_to_web:
-        web_context = _web_search(query)
+    # 3. 기타 웹 검색 (안전장치 추가: 1단계, 2단계 실패 문구를 모두 검사)
+    if not answer or "내부 문서에서 찾을 수 없습니다" in answer or "게시판에서 관련 정보를 찾을 수 없습니다" in answer:
+        log.info("[RAG] 3단계: 일반 웹 검색")
+        web_context = _general_web_search(query, n_results)
         if web_context:
             source_tag = "Web Search"
             prompt = f"""
@@ -127,9 +159,11 @@ async def integrated_chat(
 {query}
 """.strip()
         else:
+            # 4. 최종 Fallback
+            log.info("[RAG] 모든 검색 실패. Gemini 직접 호출")
             source_tag = "Gemini"
             prompt = f"다음 질문에 한국어로 답변하세요: {query}"
-
+        
         try:
             if req and req.history and len(req.history) > 1:
                 gemini_history = _to_gemini_history(req.history[:-1])
@@ -137,9 +171,7 @@ async def integrated_chat(
                 res = chat_session.send_message(prompt)
             else:
                 res = models.gemini_client.generate_content(prompt)
-            
             answer = getattr(res, "text", "") or ""
-            
         except Exception as exc:
             log.exception("Gemini 호출 실패: %s", exc)
             return {"answer": f"Gemini API 호출에 실패했습니다: {exc}", "source": None}
@@ -154,18 +186,138 @@ async def integrated_chat(
 
 
 # ── 헬퍼 ─────────────────────────────────────────────────
-def _web_search(query: str, max_results: int = 3) -> str:
+
+def _ssafy_integrated_crawl(query: str, max_results: int = 5) -> str:
+    """
+    SSAFY 공식 사이트의 '공지사항'과 'FAQ' 게시판을 크롤링합니다.
+    공지사항의 경우 상세 페이지까지 직접 들어가 본문 내용을 수집하여 반환합니다.
+    """
+    target_urls = [
+        {
+            "name": "공지사항", 
+            "url": "https://www.ssafy.com/ksp/servlet/swp.board.controller.SwpBoardServlet",
+            "params": {"p_process": "select-board-list", "p_tabseq": "226504"},
+            "tabseq": "226504"
+        },
+        {
+            "name": "FAQ", 
+            "url": "https://www.ssafy.com/ksp/servlet/swp.faq.controller.SwpFaqServlet",
+            "params": {
+                "p_process": "select-faq-list",
+                "p_receipt_seq": "",
+                "p_menu_cd": "",
+                "p_content_cd": "",
+                "p_param1": ""
+            } 
+        }
+    ]
+    
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+    }
+    
+    results = []
+    
+    for target in target_urls:
+        if len(results) >= max_results:
+            break
+            
+        try:
+            response = requests.get(target["url"], headers=headers, params=target.get("params", {}), timeout=5)
+            response.raise_for_status()
+            soup = BeautifulSoup(response.text, 'html.parser')
+            
+            # FAQ 게시판
+            if target["name"] == "FAQ":
+                faq_items = soup.select('li') 
+                for item in faq_items:
+                    q_tag = item.select_one('div.faq_q span.subject')
+                    a_tag = item.select_one('div.faq_a div.content')
+                    
+                    if q_tag and a_tag:
+                        question = q_tag.get_text(strip=True)
+                        answer = a_tag.get_text(separator='\n', strip=True)
+                        
+                        if "1:1문의 하기" in answer:
+                            answer = answer.split("1:1문의 하기")[0].strip()
+                        
+                        results.append(f"[FAQ] Q: {question}\n답변: {answer}\n")
+                        
+                    if len(results) >= max_results:
+                        break
+
+            # 공지사항 게시판
+            elif target["name"] == "공지사항":
+                list_items = soup.select('li')
+                
+                for li in list_items:
+                    a_tag = li.select_one('span.td1 a')
+                    if not a_tag: 
+                        continue
+                    
+                    title = a_tag.get_text(strip=True)
+                    href_attr = a_tag.get('href', '')
+                    board_id_match = re.search(r'goViewPage\((\d+)\)', href_attr)
+                    
+                    if not board_id_match: 
+                        continue
+                    
+                    board_seq = board_id_match.group(1)
+                    
+                    final_url = (
+                        f"{target['url']}"
+                        f"?p_process=select-board-view"
+                        f"&p_tabseq={target.get('tabseq', '226504')}"
+                        f"&p_seq={board_seq}"
+                    )
+                    
+                    content_text = "본문을 불러오지 못했습니다."
+                    try:
+                        detail_res = requests.get(final_url, headers=headers, timeout=5)
+                        detail_res.raise_for_status()
+                        detail_soup = BeautifulSoup(detail_res.text, 'html.parser')
+                        
+                        detail_content = detail_soup.select_one('div.content') 
+                        
+                        if detail_content:
+                            content_text = detail_content.get_text(separator='\n', strip=True)
+                    except Exception as detail_err:
+                        log.warning(f"공지사항 상세 본문 수집 실패 (seq={board_seq}): {detail_err}")
+                    
+                    results.append(
+                        f"[{target['name']}] 제목: {title}\n"
+                        f"링크: {final_url}\n"
+                        f"본문 내용:\n{content_text}\n"
+                    )
+                    
+                    if len(results) >= max_results:
+                        break
+                        
+        except Exception as exc:
+            log.warning(f"SSAFY {target['name']} 크롤링 실패: {exc}")
+            continue
+
+    if not results:
+        return ""
+        
+    log.info("SSAFY 공지사항/FAQ 본문 통합 크롤링 완료")
+    return "\n\n".join(results)
+
+
+def _general_web_search(query: str, max_results: int = 3) -> str:
+    """일반 웹 검색을 수행하여 컨텍스트 문자열로 반환"""
     try:
         with DDGS() as ddgs:
             results = list(ddgs.text(query, region="kr-kr", max_results=max_results))
         if not results:
             return ""
+        log.info("일반 웹 검색 결과 %d개", len(results))
         return "\n\n".join(
             f"[{r['title']}]({r['href']})\n{r['body']}"
             for r in results
         )
     except Exception as exc:
-        log.warning("웹 검색 실패: %s", exc)
+        log.warning("일반 웹 검색 실패: %s", exc)
         return ""
 
 

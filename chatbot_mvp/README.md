@@ -1,4 +1,4 @@
-# SsafyBot MVP
+# GEMINI-API
 
 ## 개요
 
