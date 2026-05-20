@@ -30,6 +30,12 @@ public class ApiExceptionHandler {
         return new ErrorResponse("INVALID_REFRESH_TOKEN", exception.getMessage(), List.of());
     }
 
+    @ExceptionHandler(KakaoLoginException.class)
+    @ResponseStatus(HttpStatus.BAD_REQUEST)
+    public ErrorResponse handleKakaoLogin(KakaoLoginException exception) {
+        return new ErrorResponse("KAKAO_LOGIN_ERROR", exception.getMessage(), List.of());
+    }
+
     @ExceptionHandler(MethodArgumentNotValidException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleValidation(MethodArgumentNotValidException exception) {
