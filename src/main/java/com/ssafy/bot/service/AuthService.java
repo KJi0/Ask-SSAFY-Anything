@@ -16,17 +16,20 @@ public class AuthService {
     private final UserRepository userRepository;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
+    private final KakaoOAuthService kakaoOAuthService;
 
     public AuthService(
             UserService userService,
             UserRepository userRepository,
             JwtService jwtService,
-            RefreshTokenService refreshTokenService
+            RefreshTokenService refreshTokenService,
+            KakaoOAuthService kakaoOAuthService
     ) {
         this.userService = userService;
         this.userRepository = userRepository;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
+        this.kakaoOAuthService = kakaoOAuthService;
     }
 
     @Transactional
@@ -37,6 +40,15 @@ public class AuthService {
     @Transactional
     public AuthResponse login(LoginRequest request) {
         return issueTokens(userService.authenticate(request.email(), request.password()));
+    }
+
+    public String createKakaoAuthorizationUrl(String state) {
+        return kakaoOAuthService.createAuthorizationUrl(state);
+    }
+
+    @Transactional
+    public AuthResponse loginWithKakao(String code, String redirectUri) {
+        return issueTokens(kakaoOAuthService.login(code, redirectUri));
     }
 
     @Transactional

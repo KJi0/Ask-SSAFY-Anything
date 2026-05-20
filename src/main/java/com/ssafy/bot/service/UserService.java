@@ -58,6 +58,12 @@ public class UserService {
         return user;
     }
 
+    public User findOrCreateKakaoUser(String kakaoId, String email, String nickname) {
+        String resolvedEmail = resolveKakaoEmail(kakaoId, email);
+        return userRepository.findActiveByEmail(resolvedEmail)
+                .orElseGet(() -> saveKakaoUser(resolvedEmail, resolveKakaoNickname(nickname)));
+    }
+
     public User findActiveById(String userId) {
         return userRepository.findActiveById(userId)
                 .orElseThrow(InvalidCredentialsException::new);
@@ -69,5 +75,38 @@ public class UserService {
 
     private String hashPassword(String password) {
         return passwordEncoder.encode(password);
+    }
+
+    private User saveKakaoUser(String email, String nickname) {
+        User user = new User(
+                UUID.randomUUID().toString(),
+                email,
+                "",
+                nickname,
+                AuthProvider.KAKAO,
+                Instant.now(),
+                null
+        );
+
+        try {
+            return userRepository.save(user);
+        } catch (DuplicateKeyException e) {
+            return userRepository.findActiveByEmail(email)
+                    .orElseThrow(() -> new DuplicateEmailException(email));
+        }
+    }
+
+    private String resolveKakaoEmail(String kakaoId, String email) {
+        if (email != null && !email.isBlank()) {
+            return normalizeEmail(email);
+        }
+        return "kakao_" + kakaoId + "@kakao.local";
+    }
+
+    private String resolveKakaoNickname(String nickname) {
+        if (nickname != null && !nickname.isBlank()) {
+            return nickname.trim();
+        }
+        return "Kakao User";
     }
 }
