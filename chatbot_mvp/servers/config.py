@@ -1,5 +1,6 @@
 import os
 import re
+import sys
 from pathlib import Path
 
 
@@ -18,14 +19,20 @@ load_env_file(Path(__file__).resolve().parent.parent / ".env")
 
 # ── Gemini ──────────────────────────────────────────────
 GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-1.5-flash-latest")
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 GEMINI_MODEL_FALLBACKS: list[str] = [
     GEMINI_MODEL,
-    "gemini-2.5-flash",
+    # "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-1.5-flash",
     "gemini-1.5-pro",
+    "gemini-1.5-flash-latest",
 ]
+
+# ── Google Search ──────────────────────────────────────────────
+GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "").strip()
+GOOGLE_CSE_ID: str = os.getenv("GOOGLE_CSE_ID", "").strip()
+SERPER_API_KEY: str = os.getenv("SERPER_API_KEY", "").strip()
 
 # ── 경로 ────────────────────────────────────────────────
 BASE_DIR  = Path(__file__).resolve().parent.parent
@@ -46,7 +53,7 @@ QA_CROSS_ENCODER_MODEL  = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 # ── 청킹 ────────────────────────────────────────────────
 CHUNK_SIZE    = 500
 OVERLAP       = 150
-ENCODE_BATCH  = 2048
+ENCODE_BATCH  = 1025
 
 # ── 검색 / Q&A 페어링 ────────────────────────────────────
 SIMILARITY_THRESHOLD  = 0.50
@@ -85,3 +92,36 @@ CHAT_LINE_RE = re.compile(
     r"^(?P<timestamp>\d{4}\.\s*\d{1,2}\.\s*\d{1,2}\.\s*(?:오전|오후)\s*\d{1,2}:\d{2})"
     r"(?:,\s*(?P<speaker>.*?))?\s*:\s*(?P<content>.*)$"
 )
+
+# ── 커맨드 라인 인자로 설정 덮어쓰기 ─────────────────────────
+def _override_config_with_args():
+    args = sys.argv[1:]
+    i = 0
+    while i < len(args):
+        arg = args[i]
+        if arg.startswith("--"):
+            key = arg[2:]
+            if i + 1 < len(args) and not args[i+1].startswith("--"):
+                val_str = args[i+1]
+                if key in globals():
+                    orig_val = globals()[key]
+                    try:
+                        if isinstance(orig_val, bool):
+                            globals()[key] = val_str.lower() in {"1", "true", "yes", "y"}
+                        elif isinstance(orig_val, int):
+                            globals()[key] = int(val_str)
+                        elif isinstance(orig_val, float):
+                            globals()[key] = float(val_str)
+                        elif isinstance(orig_val, str):
+                            globals()[key] = str(val_str)
+                    except ValueError:
+                        pass
+                i += 2
+            else:
+                if key in globals() and isinstance(globals()[key], bool):
+                    globals()[key] = True
+                i += 1
+        else:
+            i += 1
+
+_override_config_with_args()

@@ -10,6 +10,7 @@ from retriever import fetch_candidates, pick_relevant, format_context
 import requests
 from bs4 import BeautifulSoup
 import re
+import config
 
 log = logging.getLogger(__name__)
 router = APIRouter()
@@ -306,19 +307,74 @@ def _ssafy_integrated_crawl(query: str, max_results: int = 5) -> str:
 
 def _general_web_search(query: str, max_results: int = 3) -> str:
     """일반 웹 검색을 수행하여 컨텍스트 문자열로 반환"""
+
+    # api_key = config.GOOGLE_API_KEY
+    api_key = config.SERPER_API_KEY
+    # cse_id = config.GOOGLE_CSE_ID
+
+    if not api_key: # or not cse_id:
+        log.warning("[RAG] Serper API Key가 config에 설정되지 않았습니다.")
+        return ""
+    
+    # url = "https://www.googleapis.com/customsearch/v1"
+    # params = {
+    #     "q": query,
+    #     "key": api_key,
+    #     "cx": cse_id,
+    #     "num": max_results, 
+    #     "hl": "ko"          
+    # }
+
+    url = "https://google.serper.dev/search"
+    payload = {
+        "q": query,
+        "num": max_results,
+        "gl": "kr", 
+        "hl": "ko" 
+    }
+    headers = {
+        'X-API-KEY': api_key,
+        'Content-Type': 'application/json'
+    }
+
     try:
-        with DDGS() as ddgs:
-            results = list(ddgs.text(query, region="kr-kr", max_results=max_results))
-        if not results:
+        # 기존 덕덕고
+        # with DDGS() as ddgs:
+        #     results = list(ddgs.text(query, region="kr-kr", max_results=max_results))
+        # if not results:
+        #     return ""
+        # log.info("일반 웹 검색 결과 %d개", len(results))
+        # return "\n\n".join(
+        #     f"[{r['title']}]({r['href']})\n{r['body']}"
+        #     for r in results
+        # )
+
+        # response = requests.get(url, params=params, timeout=5)
+        response = requests.post(url, headers=headers, json=payload, timeout=5)
+        response.raise_for_status()
+        search_data = response.json()
+        
+        
+        # 검색 결과가 없는 경우
+        # if "items" not in search_data:
+        if "organic" not in search_data:
+            log.info("일반 웹 검색 결과가 없습니다.")
             return ""
+            
+        # results = search_data["items"]
+        results = search_data["organic"]
         log.info("일반 웹 검색 결과 %d개", len(results))
+        
+        # RAG 컨텍스트 문자열 조립
         return "\n\n".join(
-            f"[{r['title']}]({r['href']})\n{r['body']}"
-            for r in results
+            f"[{item.get('title', '제목 없음')}]({item.get('link', '')})\n{item.get('snippet', '')}"
+            for item in results[:max_results]
         )
+        
     except Exception as exc:
         log.warning("일반 웹 검색 실패: %s", exc)
         return ""
+    
 
 
 def _last_user_message(req: Optional[ChatReq]) -> str:
