@@ -1,11 +1,12 @@
 package com.ssafy.bot.service;
 
+import com.ssafy.bot.dao.UserDao;
 import com.ssafy.bot.domain.User;
 import com.ssafy.bot.dto.AuthResponse;
 import com.ssafy.bot.dto.LoginRequest;
 import com.ssafy.bot.dto.SignupRequest;
 import com.ssafy.bot.exception.InvalidRefreshTokenException;
-import com.ssafy.bot.repository.UserRepository;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -13,20 +14,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private final UserService userService;
-    private final UserRepository userRepository;
+    private final UserDao userDao;
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final KakaoOAuthService kakaoOAuthService;
 
     public AuthService(
             UserService userService,
-            UserRepository userRepository,
+            UserDao userDao,
             JwtService jwtService,
             RefreshTokenService refreshTokenService,
             KakaoOAuthService kakaoOAuthService
     ) {
         this.userService = userService;
-        this.userRepository = userRepository;
+        this.userDao = userDao;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.kakaoOAuthService = kakaoOAuthService;
@@ -54,7 +55,7 @@ public class AuthService {
     @Transactional
     public AuthResponse refresh(String refreshToken) {
         String userId = refreshTokenService.verifyAndGetUserId(refreshToken);
-        User user = userRepository.findActiveById(userId)
+        User user = userDao.findActiveById(userId)
                 .orElseThrow(InvalidRefreshTokenException::new);
 
         refreshTokenService.revoke(refreshToken);
@@ -68,7 +69,7 @@ public class AuthService {
 
     private AuthResponse issueTokens(User user) {
         String accessToken = jwtService.createAccessToken(user);
-        String refreshToken = refreshTokenService.issue(user.userId());
+        String refreshToken = refreshTokenService.issue(user.getUserId());
         return AuthResponse.from(
                 user,
                 accessToken,

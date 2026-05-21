@@ -24,11 +24,11 @@ public record AuthResponse(
             long refreshTokenExpiresIn
     ) {
         return new AuthResponse(
-                user.userId(),
-                user.email(),
-                user.nickname(),
-                user.authProvider().name(),
-                user.createdAt(),
+                user.getUserId(),
+                user.getEmail(),
+                user.getNickname(),
+                user.getAuthProvider().name(),
+                user.getCreatedAt(),
                 "Bearer",
                 accessToken,
                 refreshToken,

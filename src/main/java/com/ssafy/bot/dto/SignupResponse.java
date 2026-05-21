@@ -15,11 +15,11 @@ public record SignupResponse(
 ) {
     public static SignupResponse from(User user, String accessToken) {
         return new SignupResponse(
-                user.userId(),
-                user.email(),
-                user.nickname(),
-                user.authProvider().name(),
-                user.createdAt(),
+                user.getUserId(),
+                user.getEmail(),
+                user.getNickname(),
+                user.getAuthProvider().name(),
+                user.getCreatedAt(),
                 "Bearer",
                 accessToken
         );
