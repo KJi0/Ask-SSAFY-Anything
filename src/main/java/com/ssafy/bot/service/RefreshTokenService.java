@@ -1,7 +1,8 @@
 package com.ssafy.bot.service;
 
+import com.ssafy.bot.dao.RefreshTokenDao;
+import com.ssafy.bot.domain.RefreshToken;
 import com.ssafy.bot.exception.InvalidRefreshTokenException;
-import com.ssafy.bot.repository.RefreshTokenRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -17,15 +18,15 @@ public class RefreshTokenService {
     private static final int TOKEN_BYTE_LENGTH = 64;
     private static final Base64.Encoder BASE64_URL_ENCODER = Base64.getUrlEncoder().withoutPadding();
 
-    private final RefreshTokenRepository refreshTokenRepository;
+    private final RefreshTokenDao refreshTokenDao;
     private final SecureRandom secureRandom = new SecureRandom();
     private final long refreshTokenExpirationSeconds;
 
     public RefreshTokenService(
-            RefreshTokenRepository refreshTokenRepository,
+            RefreshTokenDao refreshTokenDao,
             @Value("${app.jwt.refresh-token-expiration-seconds:604800}") long refreshTokenExpirationSeconds
     ) {
-        this.refreshTokenRepository = refreshTokenRepository;
+        this.refreshTokenDao = refreshTokenDao;
         this.refreshTokenExpirationSeconds = refreshTokenExpirationSeconds;
     }
 
@@ -34,22 +35,24 @@ public class RefreshTokenService {
         secureRandom.nextBytes(randomBytes);
 
         String refreshToken = BASE64_URL_ENCODER.encodeToString(randomBytes);
-        refreshTokenRepository.save(
-                userId,
-                hash(refreshToken),
-                Instant.now().plusSeconds(refreshTokenExpirationSeconds)
-        );
+        Instant now = Instant.now();
+        refreshTokenDao.insert(RefreshToken.builder()
+                .userId(userId)
+                .tokenHash(hash(refreshToken))
+                .expiresAt(now.plusSeconds(refreshTokenExpirationSeconds))
+                .createdAt(now)
+                .build());
         return refreshToken;
     }
 
     public String verifyAndGetUserId(String refreshToken) {
-        return refreshTokenRepository.findActiveByTokenHash(hash(refreshToken), Instant.now())
+        return refreshTokenDao.findActiveByTokenHash(hash(refreshToken), Instant.now())
                 .orElseThrow(InvalidRefreshTokenException::new)
-                .userId();
+                .getUserId();
     }
 
     public void revoke(String refreshToken) {
-        refreshTokenRepository.revokeByTokenHash(hash(refreshToken));
+        refreshTokenDao.revokeByTokenHash(hash(refreshToken), Instant.now());
     }
 
     public long refreshTokenExpirationSeconds() {

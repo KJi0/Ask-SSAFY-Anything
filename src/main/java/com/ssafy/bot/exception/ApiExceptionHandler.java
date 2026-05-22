@@ -30,6 +30,12 @@ public class ApiExceptionHandler {
         return new ErrorResponse("INVALID_REFRESH_TOKEN", exception.getMessage(), List.of());
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public ErrorResponse handleUnauthorized(UnauthorizedException exception) {
+        return new ErrorResponse("UNAUTHORIZED", exception.getMessage(), List.of());
+    }
+
     @ExceptionHandler(KakaoLoginException.class)
     @ResponseStatus(HttpStatus.BAD_REQUEST)
     public ErrorResponse handleKakaoLogin(KakaoLoginException exception) {

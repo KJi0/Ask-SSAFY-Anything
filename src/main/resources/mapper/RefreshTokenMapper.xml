@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bot.dao.RefreshTokenDao">
+
+    <resultMap id="RefreshTokenResult" type="RefreshToken">
+        <id     property="tokenId"   column="token_id"/>
+        <result property="userId"    column="user_id"/>
+        <result property="tokenHash" column="token_hash"/>
+        <result property="expiresAt" column="expires_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="revokedAt" column="revoked_at"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="RefreshToken" useGeneratedKeys="true" keyProperty="tokenId">
+        INSERT INTO refresh_tokens (
+            user_id, token_hash, expires_at, created_at, revoked_at
+        ) VALUES (
+            #{userId}, #{tokenHash}, #{expiresAt},
+            COALESCE(#{createdAt}, CURRENT_TIMESTAMP(6)),
+            #{revokedAt}
+        )
+    </insert>
+
+    <select id="findActiveByTokenHash" resultMap="RefreshTokenResult">
+        SELECT token_id, user_id, token_hash, expires_at, created_at, revoked_at
+        FROM refresh_tokens
+        WHERE token_hash = #{tokenHash}
+          AND revoked_at IS NULL
+          AND expires_at &gt; #{now}
+    </select>
+
+    <update id="revokeByTokenHash">
+        UPDATE refresh_tokens
+        SET revoked_at = #{revokedAt}
+        WHERE token_hash = #{tokenHash}
+          AND revoked_at IS NULL
+    </update>
+
+</mapper>
