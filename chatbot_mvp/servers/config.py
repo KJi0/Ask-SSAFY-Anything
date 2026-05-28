@@ -18,11 +18,17 @@ def load_env_file(dotenv_path: Path) -> None:
 load_env_file(Path(__file__).resolve().parent.parent / ".env")
 
 # ── Gemini ──────────────────────────────────────────────
-GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "").strip()
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
+GMS_KEY: str = os.getenv("GMS_KEY", "").strip()
+GEMINI_API_KEY: str = (GMS_KEY or os.getenv("GEMINI_API_KEY", "")).strip()
+GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
+GEMINI_API_BASE_URL: str = os.getenv(
+    "GEMINI_API_BASE_URL",
+    "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com/v1beta",
+).rstrip("/")
 GEMINI_MODEL_FALLBACKS: list[str] = [
     GEMINI_MODEL,
-    # "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
     "gemini-2.0-flash",
     "gemini-1.5-flash",
     "gemini-1.5-pro",
@@ -125,3 +131,5 @@ def _override_config_with_args():
             i += 1
 
 _override_config_with_args()
+if GMS_KEY:
+    GEMINI_API_KEY = GMS_KEY

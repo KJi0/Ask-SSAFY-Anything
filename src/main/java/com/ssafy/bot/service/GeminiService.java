@@ -19,19 +19,20 @@ public class GeminiService {
 
     public GeminiService(
             @Value("${app.gemini.api-key}") String apiKey,
+            @Value("${app.gemini.base-url}") String baseUrl,
             @Value("${app.gemini.model}") String model
     ) {
         this.apiKey = apiKey;
         this.model = model;
         this.client = RestClient.builder()
-                .baseUrl("https://generativelanguage.googleapis.com/v1beta")
+                .baseUrl(baseUrl)
                 .defaultHeader("x-goog-api-key", apiKey)
                 .build();
     }
 
     public String ask(List<ChatMessage> history) {
         if (apiKey == null || apiKey.isBlank()) {
-            return "GEMINI_API_KEY environment variable is not set.";
+            return "GMS_KEY or GEMINI_API_KEY environment variable is not set.";
         }
         if (history == null || history.isEmpty()) {
             return "";
