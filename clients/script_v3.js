@@ -72,6 +72,7 @@ function sendMessage() {
 
     addMessage("user", userMessage);
     inputElement.value = "";
+    const loadingMessage = addLoadingMessage();
 
     const url = `http://localhost:8080/ask?question=${encodeURIComponent(userMessage)}`;
     fetch(url, { method: "GET" })
@@ -79,9 +80,11 @@ function sendMessage() {
         return response.text();
     })
     .then(function(answer) {
-        addMessage("bot", answer);
+        loadingMessage.classList.remove("loading");
+        loadingMessage.innerText = answer;
     })
     .catch(function(error) {
+        loadingMessage.remove();
         addMessage("bot", "서버 연결에 실패했습니다.");
     });
 }
@@ -94,4 +97,18 @@ function addMessage(type, text) {
 
     chatWindow.appendChild(messageDiv);
     chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    return messageDiv;
+}
+
+function addLoadingMessage() {
+    const chatWindow = document.getElementById("chat-window");
+    const messageDiv = document.createElement("div");
+    messageDiv.className = "message bot loading";
+    messageDiv.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+
+    chatWindow.appendChild(messageDiv);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    return messageDiv;
 }

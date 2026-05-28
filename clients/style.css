@@ -29,5 +29,15 @@ button:hover { background: #2d4373; }
 .message { max-width: 80%; padding: 10px 15px; border-radius: 15px; font-size: 14px; line-height: 1.4; }
 .user { align-self: flex-end; background: #3b5998; color: white; border-bottom-right-radius: 0; }
 .bot { align-self: flex-start; background: #e9e9eb; color: black; border-bottom-left-radius: 0; }
+.message.loading { display: flex; gap: 4px; align-items: center; min-height: 20px; }
+.message.loading .dot { width: 5px; height: 5px; background: #777; border-radius: 50%; opacity: 0; animation: loading-dot 1.2s infinite; }
+.message.loading .dot:nth-child(2) { animation-delay: 0.2s; }
+.message.loading .dot:nth-child(3) { animation-delay: 0.4s; }
+
+@keyframes loading-dot {
+    0%, 20% { opacity: 0; }
+    30%, 70% { opacity: 1; }
+    80%, 100% { opacity: 0; }
+}
 
 .source-tag {font-size: 11px; color: #666; margin-top: 8px; padding-top: 5px; border-top: 1px dashed #ccc; font-style: italic; text-align: right; }
