@@ -277,6 +277,7 @@ async function sendMessage() {
 
     addMessage("user", userMessage);
     inputElement.value = "";
+    const loadingMessage = addLoadingMessage();
 
     try {
         const url = `/ask?question=${encodeURIComponent(userMessage)}`;
@@ -284,7 +285,8 @@ async function sendMessage() {
         const text = await response.text();
 
         if (response.ok) {
-            addMessage("bot", text);
+            loadingMessage.classList.remove("loading");
+            loadingMessage.innerText = text;
             await loadSessions(false);
             return;
         }
@@ -292,12 +294,15 @@ async function sendMessage() {
         let data = null;
         try { data = JSON.parse(text); } catch (e) { /* plain text response */ }
         if (response.status === 401) {
+            loadingMessage.remove();
             requireLogin();
             return;
         }
-        addMessage("bot", (data && data.message) || `요청에 실패했습니다 (HTTP ${response.status}).`);
+        loadingMessage.classList.remove("loading");
+        loadingMessage.innerText = (data && data.message) || `요청에 실패했습니다 (HTTP ${response.status}).`;
     } catch (error) {
-        addMessage("bot", "서버 연결에 실패했습니다.");
+        loadingMessage.classList.remove("loading");
+        loadingMessage.innerText = "서버 연결에 실패했습니다.";
     }
 }
 
@@ -329,6 +334,20 @@ function addMessage(type, text) {
 
     chatWindow.appendChild(messageDiv);
     chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    return messageDiv;
+}
+
+function addLoadingMessage() {
+    const chatWindow = document.getElementById("chat-window");
+    const messageDiv = document.createElement("div");
+    messageDiv.className = "message bot loading";
+    messageDiv.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+
+    chatWindow.appendChild(messageDiv);
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+
+    return messageDiv;
 }
 
 function requireLogin() {

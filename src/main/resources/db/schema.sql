@@ -1,10 +1,11 @@
 -- MySQL 8.x schema for SsafyBot
 -- /clear 동작: chat_session 행은 hard delete, 메시지는 session_id NULL 로 남김.
 
-SET NAMES utf8mb4;
-SET TIME_ZONE = '+00:00';
-
 -- user
+DROP DATABASE IF EXISTS ssafybot;
+CREATE DATABASE ssafybot DEFAULT CHARACTER SET utf8mb4;
+USE ssafybot;
+
 CREATE TABLE IF NOT EXISTS `user` (
     user_id       VARCHAR(40)  NOT NULL,
     password      VARCHAR(255) NULL,
