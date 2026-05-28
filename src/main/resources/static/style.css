@@ -1,0 +1,374 @@
+* {
+    box-sizing: border-box;
+}
+
+body {
+    min-height: 100vh;
+    margin: 0;
+    font-family: 'Noto Sans KR', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background: linear-gradient(135deg, #68dcff 0%, #f7fbff 100%);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+button {
+    border: none;
+    cursor: pointer;
+    font-weight: 700;
+    transition: background 0.2s ease, transform 0.2s ease;
+}
+
+button:hover {
+    transform: translateY(-1px);
+}
+
+.app-container {
+    width: min(1040px, calc(100vw - 32px));
+    height: min(760px, calc(100vh - 32px));
+    background: #ffffff;
+    border-radius: 16px;
+    box-shadow: 0 16px 40px rgba(0, 70, 120, 0.18);
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    overflow: hidden;
+}
+
+.sidebar {
+    background: #f5f9fc;
+    border-right: 1px solid #d9ebf5;
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.eyebrow {
+    margin: 0 0 4px;
+    color: #007db8;
+    font-size: 12px;
+    font-weight: 800;
+}
+
+h1 {
+    margin: 0;
+    color: #172b3a;
+    font-size: 22px;
+}
+
+.icon-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #00aeff;
+    color: #ffffff;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.new-chat-btn {
+    width: 100%;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #00aeff;
+    color: #ffffff;
+    font-size: 14px;
+    margin-bottom: 18px;
+}
+
+.icon-btn:hover,
+.new-chat-btn:hover,
+.signup-content button:hover,
+#send-btn:hover {
+    background: #008ed1;
+}
+
+.session-panel {
+    min-height: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+
+.session-title {
+    color: #5a6b75;
+    font-size: 12px;
+    font-weight: 800;
+    margin-bottom: 8px;
+}
+
+.session-list {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+}
+
+.session-item {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #dbeaf3;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #273844;
+    text-align: left;
+}
+
+.session-item.active {
+    border-color: #00aeff;
+    background: #e8f7ff;
+}
+
+.session-item-title {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14px;
+}
+
+.session-item-time,
+.session-empty {
+    color: #7a8b96;
+    font-size: 12px;
+}
+
+.session-item-time {
+    display: block;
+    margin-top: 4px;
+}
+
+.session-empty {
+    padding: 12px 4px;
+    line-height: 1.5;
+}
+
+.chat-shell {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+}
+
+.header {
+    background: #00aeff;
+    color: white;
+    padding: 15px 18px;
+    font-weight: bold;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+}
+
+.auth-actions {
+    display: flex;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.signup-btn {
+    background: rgba(255, 255, 255, 0.2);
+    color: white;
+    border: 1px solid rgba(255, 255, 255, 0.5);
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+}
+
+.signup-btn:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+.signup-panel {
+    background: #e8f0fe;
+    border-bottom: 1px solid #c8d9e7;
+    overflow: hidden;
+    transition: max-height 0.3s ease, padding 0.3s ease;
+}
+
+.signup-panel.hidden {
+    max-height: 0;
+    padding: 0 15px;
+}
+
+.signup-panel:not(.hidden) {
+    max-height: 340px;
+    padding: 15px;
+}
+
+.signup-content {
+    text-align: center;
+    transition: transform 0.3s ease;
+}
+
+.signup-panel.hidden .signup-content {
+    transform: translateY(-100%);
+}
+
+.signup-content p {
+    margin: 5px 0;
+    font-size: 13px;
+    color: #333;
+}
+
+.signup-content form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 8px;
+}
+
+input {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid #c7d5dd;
+    border-radius: 999px;
+    outline: none;
+    font-size: 14px;
+}
+
+input:focus {
+    border-color: #00aeff;
+    box-shadow: 0 0 0 3px rgba(0, 174, 255, 0.16);
+}
+
+.signup-content button {
+    padding: 9px 20px;
+    background: #00aeff;
+    color: white;
+    border-radius: 999px;
+    font-size: 13px;
+}
+
+#signup-status,
+#login-status {
+    margin-top: 10px;
+    font-size: 12px;
+    white-space: pre-line;
+    min-height: 16px;
+}
+
+#signup-status.success,
+#login-status.success {
+    color: #16833a;
+}
+
+#signup-status.error,
+#login-status.error {
+    color: #c92a2a;
+}
+
+#signup-status.loading,
+#login-status.loading {
+    color: #58656d;
+}
+
+.chat-window {
+    flex: 1;
+    min-height: 0;
+    padding: 20px;
+    overflow-y: auto;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.input-area {
+    padding: 15px;
+    background: #f0f6fa;
+    display: flex;
+    gap: 10px;
+}
+
+.input-area input {
+    flex: 1;
+}
+
+#send-btn {
+    padding: 10px 20px;
+    background: #00aeff;
+    color: white;
+    border-radius: 999px;
+}
+
+.message {
+    max-width: min(80%, 620px);
+    padding: 10px 15px;
+    border-radius: 15px;
+    font-size: 14px;
+    line-height: 1.5;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.user {
+    align-self: flex-end;
+    background: #68dcff;
+    color: #101820;
+    border-bottom-right-radius: 4px;
+}
+
+.bot {
+    align-self: flex-start;
+    background: #e9eef2;
+    color: #101820;
+    border-bottom-left-radius: 4px;
+}
+
+@media (max-width: 760px) {
+    body {
+        align-items: stretch;
+    }
+
+    .app-container {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        grid-template-columns: 1fr;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .sidebar {
+        border-right: none;
+        border-bottom: 1px solid #d9ebf5;
+        padding: 12px;
+        max-height: 210px;
+    }
+
+    .sidebar-header {
+        margin-bottom: 10px;
+    }
+
+    .new-chat-btn {
+        display: none;
+    }
+
+    .session-list {
+        flex-direction: row;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+
+    .session-item {
+        min-width: 180px;
+    }
+
+    .header {
+        padding: 12px;
+    }
+
+    .chat-window {
+        padding: 14px;
+    }
+}

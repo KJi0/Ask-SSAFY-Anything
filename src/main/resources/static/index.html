@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSAFY AI 챗봇</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div>
+                    <p class="eyebrow">SSAFY</p>
+                    <h1>AI 챗봇</h1>
+                </div>
+                <button id="new-chat-btn" class="icon-btn" type="button" title="새 채팅" aria-label="새 채팅">+</button>
+            </div>
+
+            <button id="new-chat-wide-btn" class="new-chat-btn" type="button">새 채팅</button>
+
+            <div class="session-panel">
+                <div class="session-title">채팅 목록</div>
+                <div id="session-list" class="session-list">
+                    <div class="session-empty">로그인하면 채팅 목록이 표시됩니다.</div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="chat-shell">
+            <header class="header">
+                <span id="current-session-title">새 채팅</span>
+                <div class="auth-actions">
+                    <button class="signup-btn" onclick="toggleLogin()">로그인</button>
+                    <button class="signup-btn" onclick="toggleSignup()">회원가입</button>
+                </div>
+            </header>
+
+            <div id="login-panel" class="signup-panel hidden">
+                <div class="signup-content">
+                    <p>로그인 정보를 입력하세요.</p>
+                    <form id="login-form" novalidate>
+                        <input type="email" name="email" placeholder="이메일" required maxlength="255">
+                        <input type="password" name="password" placeholder="비밀번호" required>
+                        <button type="submit">로그인</button>
+                    </form>
+                    <p id="login-status"></p>
+                </div>
+            </div>
+
+            <div id="signup-panel" class="signup-panel hidden">
+                <div class="signup-content">
+                    <p>새 계정을 만들고 챗봇을 이용하세요.</p>
+                    <form id="signup-form" novalidate>
+                        <input type="email" name="email" placeholder="이메일" required maxlength="255">
+                        <input type="text" name="nickname" placeholder="닉네임 (2~40자)" required minlength="2" maxlength="40">
+                        <input type="password" name="password" placeholder="비밀번호 (영문+숫자 8~20자)" required minlength="8" maxlength="20">
+                        <button type="submit">가입하기</button>
+                    </form>
+                    <p id="signup-status"></p>
+                </div>
+            </div>
+
+            <div id="chat-window" class="chat-window">
+                <div class="message bot">안녕하세요! 궁금한 점을 물어보세요.</div>
+            </div>
+
+            <div class="input-area">
+                <input type="text" id="user-input" placeholder="질문을 입력하세요...">
+                <button id="send-btn" type="button" onclick="sendMessage()">전송</button>
+            </div>
+        </main>
+    </div>
+
+    <script src="script_v3.js"></script>
+</body>
+
+</html>

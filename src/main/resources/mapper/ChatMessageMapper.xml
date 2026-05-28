@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bot.dao.ChatMessagDao">
+
+    <resultMap id="ChatMessageResult" type="ChatMessage">
+        <id     property="messageId"       column="message_id"/>
+        <result property="sessionId"       column="session_id"/>
+        <result property="userId"          column="user_id"/>
+        <result property="role"            column="role"/>
+        <result property="content"         column="content"/>
+        <result property="modelName"       column="model_name"/>
+        <result property="similarityScore" column="similarity_score"/>
+        <result property="createdAt"       column="created_at"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="ChatMessage" useGeneratedKeys="true" keyProperty="messageId">
+        INSERT INTO chat_messages (
+            session_id, user_id, role, content, model_name, similarity_score, created_at
+        ) VALUES (
+            #{sessionId}, #{userId}, #{role}, #{content}, #{modelName}, #{similarityScore},
+            COALESCE(#{createdAt}, CURRENT_TIMESTAMP(6))
+        )
+    </insert>
+
+    <select id="findBySessionId" resultMap="ChatMessageResult">
+        SELECT message_id, session_id, user_id, role, content, model_name, similarity_score, created_at
+        FROM chat_messages
+        WHERE session_id = #{sessionId}
+        ORDER BY message_id ASC
+    </select>
+
+    <select id="findByUserId" resultMap="ChatMessageResult">
+        SELECT message_id, session_id, user_id, role, content, model_name, similarity_score, created_at
+        FROM chat_messages
+        WHERE user_id = #{userId}
+        ORDER BY message_id ASC
+    </select>
+
+    <select id="findOrphanByUserId" resultMap="ChatMessageResult">
+        SELECT message_id, session_id, user_id, role, content, model_name, similarity_score, created_at
+        FROM chat_messages
+        WHERE user_id = #{userId}
+          AND session_id IS NULL
+        ORDER BY message_id ASC
+    </select>
+
+</mapper>

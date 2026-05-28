@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bot.dao.UserDao">
+
+    <resultMap id="UserResult" type="User">
+        <id     property="userId"       column="user_id"/>
+        <result property="password"     column="password"/>
+        <result property="email"        column="email"/>
+        <result property="nickname"     column="nickname"/>
+        <result property="authProvider" column="auth_provider"/>
+        <result property="createdAt"    column="created_at"/>
+        <result property="deletedAt"    column="deleted_at"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="User">
+        INSERT INTO `user` (
+            user_id, password, email, nickname, auth_provider, created_at, deleted_at
+        ) VALUES (
+            #{userId}, #{password}, #{email}, #{nickname}, #{authProvider}, #{createdAt}, #{deletedAt}
+        )
+    </insert>
+
+    <select id="findActiveByEmail" resultMap="UserResult">
+        SELECT user_id, password, email, nickname, auth_provider, created_at, deleted_at
+        FROM `user`
+        WHERE email = #{email}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="findActiveById" resultMap="UserResult">
+        SELECT user_id, password, email, nickname, auth_provider, created_at, deleted_at
+        FROM `user`
+        WHERE user_id = #{userId}
+          AND deleted_at IS NULL
+    </select>
+
+    <update id="softDelete">
+        UPDATE `user`
+        SET deleted_at = CURRENT_TIMESTAMP(6)
+        WHERE user_id = #{userId}
+          AND deleted_at IS NULL
+    </update>
+
+</mapper>
