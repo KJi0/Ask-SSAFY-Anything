@@ -44,7 +44,7 @@ public class BotController {
             JwtService jwtService,
             ChatSessionDao chatSessionDao,
             ChatMessagDao chatMessageDao,
-            @Value("${app.gemini.model:gemini-2.5-flash}") String geminiModelName
+            @Value("${app.gemini.model:gemini-2.5-flash-lite}") String geminiModelName
     ) {
         this.ragClientService = ragClientService;
         this.jwtService = jwtService;

@@ -4,12 +4,13 @@ lifespan 이벤트에서 init_models()를 호출해 초기화합니다.
 """
 import logging
 import numpy as np
+import requests
 import torch
 from sentence_transformers import SentenceTransformer, CrossEncoder
-import google.generativeai as genai
+from types import SimpleNamespace
 
 from config import (
-    GEMINI_API_KEY, GEMINI_MODEL_FALLBACKS,
+    GEMINI_API_BASE_URL, GEMINI_API_KEY, GEMINI_MODEL,
     RAG_MODEL_NAME, SEMANTIC_CHUNK_MODEL,
     QA_BI_ENCODER_MODEL, QA_CROSS_ENCODER_MODEL,
     ENCODE_BATCH, QUESTION_TEMPLATES,
@@ -25,10 +26,69 @@ rag_model:        SentenceTransformer | None = None
 chunk_model:      SentenceTransformer | None = None
 qa_bi_encoder:    SentenceTransformer | None = None
 qa_cross_encoder: CrossEncoder | None        = None
-gemini_client:    genai.GenerativeModel | None = None
+gemini_client = None
 collection = None   # chromadb.Collection
 
 question_template_embeddings: np.ndarray | None = None
+
+
+class GmsGeminiClient:
+    def __init__(self, api_key: str, model: str, base_url: str):
+        self.api_key = api_key
+        self.model = model
+        self.base_url = base_url
+
+    def generate_content(self, prompt: str):
+        return self._generate([self._content("user", prompt)])
+
+    def start_chat(self, history: list[dict] | None = None):
+        return GmsGeminiChat(self, history or [])
+
+    def _generate(self, contents: list[dict]):
+        if not self.api_key:
+            raise RuntimeError("GMS_KEY or GEMINI_API_KEY environment variable is not set.")
+
+        response = requests.post(
+            f"{self.base_url}/models/{self.model}:generateContent",
+            headers={
+                "Content-Type": "application/json",
+                "x-goog-api-key": self.api_key,
+            },
+            json={"contents": contents},
+            timeout=60,
+        )
+        response.raise_for_status()
+        data = response.json()
+        parts = data.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+        text = "".join(part.get("text", "") for part in parts)
+        return SimpleNamespace(text=text)
+
+    def _content(self, role: str, text: str):
+        return {
+            "role": "model" if role == "model" else "user",
+            "parts": [{"text": text}],
+        }
+
+
+class GmsGeminiChat:
+    def __init__(self, client: GmsGeminiClient, history: list[dict]):
+        self.client = client
+        self.history = [self._normalize_content(item) for item in history]
+
+    def send_message(self, message: str):
+        contents = [*self.history, self.client._content("user", message)]
+        response = self.client._generate(contents)
+        self.history = [*contents, self.client._content("model", response.text)]
+        return response
+
+    def _normalize_content(self, item: dict):
+        parts = []
+        for part in item.get("parts", []):
+            parts.append({"text": part} if isinstance(part, str) else part)
+        return {
+            "role": "model" if item.get("role") == "model" else "user",
+            "parts": parts,
+        }
 
 
 # ── 디바이스 감지 ────────────────────────────────────────
@@ -50,10 +110,9 @@ def init_models() -> None:
     if not GEMINI_API_KEY:
         log.warning("GEMINI_API_KEY가 설정되지 않았습니다. Gemini 호출은 실패합니다.")
 
-    genai.configure(api_key=GEMINI_API_KEY)
     resolved = _resolve_gemini_model()
     log.info("Gemini 모델 선택: %s", resolved)
-    gemini_client = genai.GenerativeModel(resolved)
+    gemini_client = GmsGeminiClient(GEMINI_API_KEY, resolved, GEMINI_API_BASE_URL)
 
     device = _get_device()
 
@@ -72,25 +131,7 @@ def init_models() -> None:
 
 
 def _resolve_gemini_model() -> str:
-    try:
-        available = set()
-        for m in genai.list_models():
-            name  = getattr(m, "name", "")
-            short = name.split("/")[-1]
-            if "generateContent" in getattr(m, "supported_generation_methods", []):
-                available.update(filter(None, [name, short]))
-    except Exception as exc:
-        log.warning("Gemini 모델 목록 조회 실패: %s", exc)
-        available = set()
-
-    for candidate in GEMINI_MODEL_FALLBACKS:
-        if candidate in available:
-            return candidate
-    for candidate in GEMINI_MODEL_FALLBACKS:
-        for av in available:
-            if candidate in av or av in candidate:
-                return av
-    return GEMINI_MODEL_FALLBACKS[0]
+    return GEMINI_MODEL
 
 
 def _normalize(vecs: np.ndarray) -> np.ndarray:

@@ -52,8 +52,10 @@ AI모델 설정
 * QA_CROSS_ENCODER_MODEL - Q&A 정밀도 계산 모델 (cross-encoder/mmarco-mMiniLMv2-L12-H384-v1)
 
 서버 및 API 관련
-* GEMINI_API_KEY
-* GEMINI_MODEL (gemini-2.5-flash)
+* GMS_KEY - SSAFY GMS Gemini API key
+* GEMINI_API_KEY - optional fallback when GMS_KEY is not set
+* GEMINI_API_BASE_URL (https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com/v1beta)
+* GEMINI_MODEL (gemini-2.5-flash-lite)
 * RAG_SKIP_INDEX_ON_STARTUP - vectorDB 없데이트 없이 바로 서버 시작 (store true)
 * GOOGLE_API_KEY : 3단계 검색 시 사용
 * ~~GOOGLE_CSE_ID  : 3단계 검색 시 사용~~
