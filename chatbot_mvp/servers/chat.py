@@ -65,6 +65,7 @@ async def integrated_chat(
     # For debug
     candidates, picked = [], []
     source_tag = ""
+    references: list[dict] = []   # 답변이 근거한 출처(구조화). 백엔드 qa_references 저장용.
 
     # 1. SSAFY 공식 사이트 크롤링
     log.info("[RAG] 1단계: SSAFY 공식 사이트 게시판 크롤링")
@@ -72,6 +73,7 @@ async def integrated_chat(
     
     if ssafy_context:
         source_tag = "ssafy.com (Crawled)"
+        references = [_tier_reference("crawl", source_tag)]
         prompt = f"""
 당신은 Q&A 챗봇입니다. 아래 [참고 자료]는 SSAFY 게시판을 직접 크롤링한 결과입니다. 이를 바탕으로 질문에 답변하세요.
 
@@ -112,6 +114,7 @@ async def integrated_chat(
         if has_vdb_context:
             context    = "\n\n".join(format_context(p) for p in picked[:n_results])
             source_tag = ", ".join(sorted({p["source"] for p in picked}))
+            references = [_candidate_to_reference(p, i) for i, p in enumerate(picked[:n_results])]
             prompt = f"""
 당신은 오픈채팅방 대화 내역 기반 Q&A 챗봇입니다. 아래 [참고 자료]는 실제 채팅방 대화 기록입니다. 이를 바탕으로 질문에 답변하세요.
 
@@ -148,6 +151,7 @@ async def integrated_chat(
         web_context = _general_web_search(query, n_results)
         if web_context:
             source_tag = "Web Search"
+            references = [_tier_reference("web", source_tag)]
             prompt = f"""
 당신은 Q&A 챗봇입니다. 내부 문서에서 관련 정보를 찾지 못해 웹 검색 결과를 참고합니다.
 아래 검색 결과를 바탕으로 한국어로 자연스럽게 답변하고, 출처 링크도 알려주세요.
@@ -163,6 +167,7 @@ async def integrated_chat(
             # 4. 최종 Fallback
             log.info("[RAG] 모든 검색 실패. Gemini 직접 호출")
             source_tag = "Gemini"
+            references = [_tier_reference("llm", source_tag)]
             prompt = f"다음 질문에 한국어로 답변하세요: {query}"
         
         try:
@@ -179,7 +184,7 @@ async def integrated_chat(
 
     log.info("[응답] source=%s | %s...", source_tag, answer[:80])
 
-    payload = {"answer": answer, "source": source_tag}
+    payload = {"answer": answer, "source": source_tag, "references": references}
     if debug:
         payload["candidates"] = _debug_list(candidates)
         payload["picked"]     = _debug_list(picked)
@@ -187,6 +192,36 @@ async def integrated_chat(
 
 
 # ── 헬퍼 ─────────────────────────────────────────────────
+
+def _tier_reference(kind: str, source: str) -> dict:
+    """크롤링/웹/LLM 단계처럼 후보별 구조가 없는 출처용 단일 reference."""
+    return {
+        "kind":           kind,
+        "source":         source,
+        "similarity":     None,
+        "question":       None,
+        "answer":         None,
+        "answer_speaker": None,
+        "answer_time":    None,
+        "cohort":         None,
+        "rank":           0,
+    }
+
+
+def _candidate_to_reference(c: dict, rank: int) -> dict:
+    """벡터DB 후보(qa/doc)를 reference 형태로 변환. 화자/시간 메타데이터 포함."""
+    return {
+        "kind":           c.get("kind", "doc"),
+        "source":         c.get("source"),
+        "similarity":     round(float(c.get("similarity") or 0.0), 4),
+        "question":       c.get("question"),
+        "answer":         c.get("answer"),
+        "answer_speaker": c.get("answer_speaker") or None,
+        "answer_time":    c.get("answer_time") or None,
+        "cohort":         None,   # 기수: 인덱싱 단계에서 추가 필요(현재 미지원)
+        "rank":           rank,
+    }
+
 
 def _ssafy_integrated_crawl(query: str, max_results: int = 5) -> str:
     """
