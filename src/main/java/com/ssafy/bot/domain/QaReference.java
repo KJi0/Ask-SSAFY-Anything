@@ -17,6 +17,10 @@ public class QaReference {
     private ReferenceKind kind;
     private String question;
     private String answer;
+    // QA(오픈채팅) 출처일 때만 채워짐
+    private String answerSpeaker;
+    private String answerTime;
+    private String cohort;
     private Float similarity;
     private Short rank;
 }

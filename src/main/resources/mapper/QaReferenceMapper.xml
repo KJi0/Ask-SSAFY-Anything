@@ -4,36 +4,44 @@
 <mapper namespace="com.ssafy.bot.dao.QaReferenceDao">
 
     <resultMap id="QaReferenceResult" type="QaReference">
-        <id     property="id"         column="id"/>
-        <result property="messageId"  column="message_id"/>
-        <result property="source"     column="source"/>
-        <result property="kind"       column="kind"/>
-        <result property="question"   column="question"/>
-        <result property="answer"     column="answer"/>
-        <result property="similarity" column="similarity"/>
-        <result property="rank"       column="rank"/>
+        <id     property="id"            column="id"/>
+        <result property="messageId"     column="message_id"/>
+        <result property="source"        column="source"/>
+        <result property="kind"          column="kind"/>
+        <result property="question"      column="question"/>
+        <result property="answer"        column="answer"/>
+        <result property="answerSpeaker" column="answer_speaker"/>
+        <result property="answerTime"    column="answer_time"/>
+        <result property="cohort"        column="cohort"/>
+        <result property="similarity"    column="similarity"/>
+        <result property="rank"          column="rank"/>
     </resultMap>
 
     <insert id="insert" parameterType="QaReference" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO qa_references (
-            message_id, source, kind, question, answer, similarity, `rank`
+            message_id, source, kind, question, answer,
+            answer_speaker, answer_time, cohort, similarity, `rank`
         ) VALUES (
-            #{messageId}, #{source}, #{kind}, #{question}, #{answer}, #{similarity}, #{rank}
+            #{messageId}, #{source}, #{kind}, #{question}, #{answer},
+            #{answerSpeaker}, #{answerTime}, #{cohort}, #{similarity}, #{rank}
         )
     </insert>
 
     <insert id="insertBatch" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO qa_references (
-            message_id, source, kind, question, answer, similarity, `rank`
+            message_id, source, kind, question, answer,
+            answer_speaker, answer_time, cohort, similarity, `rank`
         ) VALUES
         <foreach collection="list" item="item" separator=",">
             (#{item.messageId}, #{item.source}, #{item.kind}, #{item.question},
-             #{item.answer}, #{item.similarity}, #{item.rank})
+             #{item.answer}, #{item.answerSpeaker}, #{item.answerTime}, #{item.cohort},
+             #{item.similarity}, #{item.rank})
         </foreach>
     </insert>
 
     <select id="findByMessageId" resultMap="QaReferenceResult">
-        SELECT id, message_id, source, kind, question, answer, similarity, `rank`
+        SELECT id, message_id, source, kind, question, answer,
+               answer_speaker, answer_time, cohort, similarity, `rank`
         FROM qa_references
         WHERE message_id = #{messageId}
         ORDER BY `rank` ASC

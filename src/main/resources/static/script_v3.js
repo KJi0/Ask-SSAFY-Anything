@@ -1,384 +1,722 @@
-const PANEL_TRANSITION_MS = 300;
 let activeSessionId = null;
 
+// 봇 답변에 대한 피드백이 아직 안 남겨졌으면 true → 다음 질문 전송 차단.
+let feedbackPending = false;
+
+const FEEDBACK_REASONS = [
+  ["INACCURATE", "정보 부정확"],
+  ["NOT_FOUND", "못 찾음"],
+  ["IRRELEVANT", "엉뚱함"],
+];
+
+const FEEDBACK_REASON_LABEL = {
+  INACCURATE: "정보 부정확",
+  NOT_FOUND: "못 찾음",
+  IRRELEVANT: "엉뚱함",
+};
+
 function authHeaders(extraHeaders = {}) {
-    const token = localStorage.getItem("accessToken");
-    return token ? { ...extraHeaders, Authorization: "Bearer " + token } : extraHeaders;
+  const token = localStorage.getItem("accessToken");
+  return token
+    ? { ...extraHeaders, Authorization: "Bearer " + token }
+    : extraHeaders;
 }
 
-function showPanelExclusive(targetId, otherId) {
-    const target = document.getElementById(targetId);
-    const other = document.getElementById(otherId);
-
-    if (!target.classList.contains("hidden")) {
-        target.classList.add("hidden");
-        return;
-    }
-
-    if (!other.classList.contains("hidden")) {
-        other.classList.add("hidden");
-        setTimeout(() => target.classList.remove("hidden"), PANEL_TRANSITION_MS);
-    } else {
-        target.classList.remove("hidden");
-    }
-}
-
-function toggleSignup() {
-    showPanelExclusive("signup-panel", "login-panel");
-}
-
-function toggleLogin() {
-    showPanelExclusive("login-panel", "signup-panel");
+// 로그인 게이트의 로그인/회원가입 탭 전환
+function showAuthTab(tab) {
+  const isLogin = tab === "login";
+  document
+    .getElementById("tab-login")
+    .classList.toggle("active", isLogin);
+  document
+    .getElementById("tab-signup")
+    .classList.toggle("active", !isLogin);
+  document
+    .getElementById("login-form")
+    .classList.toggle("hidden", !isLogin);
+  document
+    .getElementById("signup-form")
+    .classList.toggle("hidden", isLogin);
 }
 
 document.addEventListener("DOMContentLoaded", function () {
-    document.getElementById("user-input").addEventListener("keypress", function (event) {
-        if (event.key === "Enter") sendMessage();
+  document
+    .getElementById("user-input")
+    .addEventListener("keypress", function (event) {
+      if (event.key === "Enter") sendMessage();
     });
 
-    document.getElementById("new-chat-btn").addEventListener("click", createNewChat);
-    document.getElementById("new-chat-wide-btn").addEventListener("click", createNewChat);
+  document
+    .getElementById("new-chat-btn")
+    .addEventListener("click", createNewChat);
+  document
+    .getElementById("new-chat-wide-btn")
+    .addEventListener("click", createNewChat);
 
-    document.getElementById("login-form").addEventListener("submit", handleLogin);
-    document.getElementById("signup-form").addEventListener("submit", handleSignup);
+  document.getElementById("login-form").addEventListener("submit", handleLogin);
+  document
+    .getElementById("signup-form")
+    .addEventListener("submit", handleSignup);
 
-    if (localStorage.getItem("accessToken")) {
-        loadSessions();
-    }
+  document
+    .getElementById("tab-login")
+    .addEventListener("click", () => showAuthTab("login"));
+  document
+    .getElementById("tab-signup")
+    .addEventListener("click", () => showAuthTab("signup"));
+  document
+    .getElementById("kakao-login-btn")
+    .addEventListener("click", handleKakaoLogin);
+
+  updateAuthUI();
+
+  if (localStorage.getItem("accessToken")) {
+    loadSessions();
+  }
 });
 
-async function handleLogin(e) {
-    e.preventDefault();
+// 로그인 여부에 따라 첫 화면(게이트)과 챗봇 화면을 전환
+function updateAuthUI() {
+  const loggedIn = !!localStorage.getItem("accessToken");
+  document.getElementById("auth-gate").classList.toggle("hidden", loggedIn);
+  document
+    .querySelector(".app-stage")
+    .classList.toggle("hidden", !loggedIn);
+}
 
-    const status = document.getElementById("login-status");
-    const formData = new FormData(e.target);
-    const payload = {
-        email: formData.get("email"),
-        password: formData.get("password")
-    };
-
-    status.className = "loading";
-    status.innerText = "로그인 중...";
-
-    try {
-        const response = await fetch("/api/auth/login", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        const data = await response.json();
-
-        if (response.ok) {
-            localStorage.setItem("accessToken", data.accessToken);
-            if (data.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
-            status.className = "success";
-            status.innerText = `${data.nickname}님, 환영합니다.`;
-            e.target.reset();
-            document.getElementById("login-panel").classList.add("hidden");
-            await loadSessions();
-        } else {
-            status.className = "error";
-            status.innerText = formatLoginError(data);
-        }
-    } catch (error) {
-        status.className = "error";
-        status.innerText = "서버에 연결할 수 없습니다.";
+async function handleLogout() {
+  const refreshToken = localStorage.getItem("refreshToken");
+  try {
+    if (refreshToken) {
+      await fetch("/api/auth/logout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
     }
+  } catch (e) {
+    /* 서버 호출이 실패해도 로컬 로그아웃은 진행 */
+  }
+
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  activeSessionId = null;
+  setFeedbackPending(false);
+
+  document.getElementById("current-session-title").innerText = "새 채팅";
+
+  showAuthTab("login");
+  updateAuthUI();
+  renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
+  resetChatWindow("로그아웃되었습니다. 다시 로그인 후 이용해주세요.");
+}
+
+async function handleLogin(e) {
+  e.preventDefault();
+
+  const status = document.getElementById("login-status");
+  const formData = new FormData(e.target);
+  const payload = {
+    email: formData.get("email"),
+    password: formData.get("password"),
+  };
+
+  status.className = "loading";
+  status.innerText = "로그인 중...";
+
+  try {
+    const response = await fetch("/api/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+
+    if (response.ok) {
+      localStorage.setItem("accessToken", data.accessToken);
+      if (data.refreshToken)
+        localStorage.setItem("refreshToken", data.refreshToken);
+      status.className = "success";
+      status.innerText = `${data.nickname}님, 환영합니다.`;
+      e.target.reset();
+      updateAuthUI();
+      await loadSessions();
+    } else {
+      status.className = "error";
+      status.innerText = formatLoginError(data);
+    }
+  } catch (error) {
+    status.className = "error";
+    status.innerText = "서버에 연결할 수 없습니다.";
+  }
 }
 
 async function handleSignup(e) {
-    e.preventDefault();
+  e.preventDefault();
 
-    const status = document.getElementById("signup-status");
-    const formData = new FormData(e.target);
-    const payload = {
-        email: formData.get("email"),
-        nickname: formData.get("nickname"),
-        password: formData.get("password")
-    };
+  const status = document.getElementById("signup-status");
 
-    status.className = "loading";
-    status.innerText = "처리 중...";
+  if (!document.getElementById("agree-privacy").checked) {
+    status.className = "error";
+    status.innerText = "개인정보처리방침에 동의해야 가입할 수 있습니다.";
+    return;
+  }
 
-    try {
-        const response = await fetch("/api/auth/signup", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(payload)
-        });
-        const data = await response.json();
+  const formData = new FormData(e.target);
+  const payload = {
+    email: formData.get("email"),
+    nickname: formData.get("nickname"),
+    password: formData.get("password"),
+  };
 
-        if (response.ok) {
-            localStorage.setItem("accessToken", data.accessToken);
-            if (data.refreshToken) localStorage.setItem("refreshToken", data.refreshToken);
-            status.className = "success";
-            status.innerText = `${data.nickname}님, 가입을 환영합니다.`;
-            e.target.reset();
-            document.getElementById("signup-panel").classList.add("hidden");
-            await loadSessions();
-        } else {
-            status.className = "error";
-            status.innerText = formatSignupError(data);
-        }
-    } catch (error) {
-        status.className = "error";
-        status.innerText = "서버에 연결할 수 없습니다.";
+  status.className = "loading";
+  status.innerText = "처리 중...";
+
+  try {
+    const response = await fetch("/api/auth/signup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await response.json();
+
+    if (response.ok) {
+      localStorage.setItem("accessToken", data.accessToken);
+      if (data.refreshToken)
+        localStorage.setItem("refreshToken", data.refreshToken);
+      status.className = "success";
+      status.innerText = `${data.nickname}님, 가입을 환영합니다.`;
+      e.target.reset();
+      updateAuthUI();
+      await loadSessions();
+    } else {
+      status.className = "error";
+      status.innerText = formatSignupError(data);
     }
+  } catch (error) {
+    status.className = "error";
+    status.innerText = "서버에 연결할 수 없습니다.";
+  }
 }
 
 function formatSignupError(data) {
-    if (data && Array.isArray(data.fields) && data.fields.length > 0) {
-        return data.fields.map(f => `${f.field}: ${f.message}`).join("\n");
-    }
-    return (data && data.message) || "회원가입에 실패했습니다.";
+  if (data && Array.isArray(data.fields) && data.fields.length > 0) {
+    return data.fields.map((f) => `${f.field}: ${f.message}`).join("\n");
+  }
+  return (data && data.message) || "회원가입에 실패했습니다.";
 }
 
 function formatLoginError(data) {
-    if (data && Array.isArray(data.fields) && data.fields.length > 0) {
-        return data.fields.map(f => `${f.field}: ${f.message}`).join("\n");
+  if (data && Array.isArray(data.fields) && data.fields.length > 0) {
+    return data.fields.map((f) => `${f.field}: ${f.message}`).join("\n");
+  }
+  return (data && data.message) || "로그인에 실패했습니다.";
+}
+
+// 카카오 로그인: 서버에서 인가 URL을 받아 카카오 로그인 페이지로 이동.
+// 카카오가 등록된 redirect URI(kakao-callback.html)로 돌려보내면 그 페이지가
+// 토큰을 저장한 뒤 다시 이 화면으로 돌아온다.
+async function handleKakaoLogin() {
+  const status = document.getElementById("login-status");
+  try {
+    const response = await fetch("/api/auth/kakao/authorize-url");
+    const data = await response.json();
+    if (response.ok && data.authorizationUrl) {
+      window.location.href = data.authorizationUrl;
+    } else {
+      status.className = "error";
+      status.innerText =
+        (data && data.message) || "카카오 로그인을 시작할 수 없습니다.";
     }
-    return (data && data.message) || "로그인에 실패했습니다.";
+  } catch (error) {
+    status.className = "error";
+    status.innerText = "서버에 연결할 수 없습니다.";
+  }
 }
 
 async function loadSessions(selectFirst = true) {
-    const list = document.getElementById("session-list");
-    if (!localStorage.getItem("accessToken")) {
-        renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
-        return;
+  const list = document.getElementById("session-list");
+  if (!localStorage.getItem("accessToken")) {
+    renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
+    return;
+  }
+
+  list.innerHTML = `<div class="session-empty">채팅 목록을 불러오는 중...</div>`;
+
+  try {
+    const response = await fetch("/api/chat/sessions", {
+      headers: authHeaders(),
+    });
+
+    if (response.status === 401) {
+      requireLogin();
+      return;
     }
 
-    list.innerHTML = `<div class="session-empty">채팅 목록을 불러오는 중...</div>`;
-
-    try {
-        const response = await fetch("/api/chat/sessions", {
-            headers: authHeaders()
-        });
-
-        if (response.status === 401) {
-            requireLogin();
-            return;
-        }
-
-        if (!response.ok) {
-            renderSessionEmpty("채팅 목록을 불러오지 못했습니다.");
-            return;
-        }
-
-        const sessions = await response.json();
-        renderSessions(sessions);
-
-        const hasActive = sessions.some(session => session.sessionId === activeSessionId);
-        if (selectFirst && sessions.length > 0 && !hasActive) {
-            await loadChatSession(sessions[0].sessionId);
-        } else if (sessions.length === 0) {
-            activeSessionId = null;
-            resetChatWindow("새 채팅을 시작해보세요.");
-        }
-    } catch (error) {
-        renderSessionEmpty("서버에 연결할 수 없습니다.");
+    if (!response.ok) {
+      renderSessionEmpty("채팅 목록을 불러오지 못했습니다.");
+      return;
     }
+
+    const sessions = await response.json();
+    renderSessions(sessions);
+
+    const hasActive = sessions.some(
+      (session) => session.sessionId === activeSessionId,
+    );
+    if (selectFirst && sessions.length > 0 && !hasActive) {
+      await loadChatSession(sessions[0].sessionId);
+    } else if (sessions.length === 0) {
+      activeSessionId = null;
+      resetChatWindow("새 채팅을 시작해보세요.");
+    }
+  } catch (error) {
+    renderSessionEmpty("서버에 연결할 수 없습니다.");
+  }
 }
 
 function renderSessions(sessions) {
-    const list = document.getElementById("session-list");
-    list.innerHTML = "";
+  const list = document.getElementById("session-list");
+  list.innerHTML = "";
 
-    if (sessions.length === 0) {
-        renderSessionEmpty("아직 저장된 채팅이 없습니다.");
-        return;
-    }
+  if (sessions.length === 0) {
+    renderSessionEmpty("아직 저장된 채팅이 없습니다.");
+    return;
+  }
 
-    sessions.forEach(session => {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "session-item" + (session.sessionId === activeSessionId ? " active" : "");
-        button.dataset.sessionId = session.sessionId;
-        button.innerHTML = `
+  sessions.forEach((session) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className =
+      "session-item" + (session.sessionId === activeSessionId ? " active" : "");
+    button.dataset.sessionId = session.sessionId;
+    button.innerHTML = `
             <span class="session-item-title">${formatSessionTitle(session)}</span>
             <span class="session-item-time">${formatDate(session.updatedAt || session.createdAt)}</span>
         `;
-        button.addEventListener("click", () => loadChatSession(session.sessionId));
-        list.appendChild(button);
-    });
+    button.addEventListener("click", () => loadChatSession(session.sessionId));
+    list.appendChild(button);
+  });
 }
 
 function renderSessionEmpty(message) {
-    document.getElementById("session-list").innerHTML = `<div class="session-empty">${message}</div>`;
+  document.getElementById("session-list").innerHTML =
+    `<div class="session-empty">${message}</div>`;
 }
 
 async function createNewChat() {
-    if (!localStorage.getItem("accessToken")) {
-        requireLogin();
-        return;
+  if (!localStorage.getItem("accessToken")) {
+    requireLogin();
+    return;
+  }
+
+  try {
+    const response = await fetch("/api/chat/sessions", {
+      method: "POST",
+      headers: authHeaders(),
+    });
+
+    if (response.status === 401) {
+      requireLogin();
+      return;
     }
 
-    try {
-        const response = await fetch("/api/chat/sessions", {
-            method: "POST",
-            headers: authHeaders()
-        });
-
-        if (response.status === 401) {
-            requireLogin();
-            return;
-        }
-
-        if (!response.ok) {
-            addMessage("bot", "새 채팅을 만들지 못했습니다.");
-            return;
-        }
-
-        const session = await response.json();
-        activeSessionId = session.sessionId;
-        resetChatWindow("새 채팅입니다. 궁금한 점을 물어보세요.");
-        setCurrentSessionTitle(session);
-        await loadSessions(false);
-    } catch (error) {
-        addMessage("bot", "서버에 연결할 수 없습니다.");
+    if (!response.ok) {
+      addMessage("bot", "새 채팅을 만들지 못했습니다.");
+      return;
     }
+
+    const session = await response.json();
+    activeSessionId = session.sessionId;
+    resetChatWindow("새 채팅입니다. 궁금한 점을 물어보세요.");
+    setCurrentSessionTitle("새 채팅");
+    await loadSessions(false);
+  } catch (error) {
+    addMessage("bot", "서버에 연결할 수 없습니다.");
+  }
 }
 
 async function loadChatSession(sessionId) {
-    if (!localStorage.getItem("accessToken")) {
-        requireLogin();
-        return;
+  if (!localStorage.getItem("accessToken")) {
+    requireLogin();
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/chat/sessions/${sessionId}/messages`, {
+      headers: authHeaders(),
+    });
+
+    if (response.status === 401) {
+      requireLogin();
+      return;
     }
 
-    try {
-        const response = await fetch(`/api/chat/sessions/${sessionId}/messages`, {
-            headers: authHeaders()
-        });
-
-        if (response.status === 401) {
-            requireLogin();
-            return;
-        }
-
-        if (!response.ok) {
-            addMessage("bot", "채팅방을 불러오지 못했습니다.");
-            return;
-        }
-
-        const messages = await response.json();
-        activeSessionId = sessionId;
-        renderMessages(messages);
-        setCurrentSessionTitle({ sessionId });
-        markActiveSession(sessionId);
-    } catch (error) {
-        addMessage("bot", "서버에 연결할 수 없습니다.");
+    if (!response.ok) {
+      addMessage("bot", "채팅방을 불러오지 못했습니다.");
+      return;
     }
+
+    const messages = await response.json();
+    activeSessionId = sessionId;
+    renderMessages(messages);
+    const firstUserMessage = messages.find((m) => m.role === "user");
+    setCurrentSessionTitle(
+      firstUserMessage ? firstUserMessage.content : "새 채팅",
+    );
+    markActiveSession(sessionId);
+  } catch (error) {
+    addMessage("bot", "서버에 연결할 수 없습니다.");
+  }
 }
 
 async function sendMessage() {
-    const inputElement = document.getElementById("user-input");
-    const userMessage = inputElement.value.trim();
+  if (feedbackPending) {
+    flashFeedbackHint();
+    return;
+  }
 
-    if (userMessage === "") return;
+  const inputElement = document.getElementById("user-input");
+  const userMessage = inputElement.value.trim();
 
-    addMessage("user", userMessage);
-    inputElement.value = "";
-    const loadingMessage = addLoadingMessage();
+  if (userMessage === "") return;
 
-    try {
-        const url = `/ask?question=${encodeURIComponent(userMessage)}`;
-        const response = await fetch(url, { method: "GET", headers: authHeaders() });
-        const text = await response.text();
+  addMessage("user", userMessage);
+  inputElement.value = "";
+  const loadingMessage = addLoadingMessage();
 
-        if (response.ok) {
-            loadingMessage.classList.remove("loading");
-            loadingMessage.innerText = text;
-            await loadSessions(false);
-            return;
-        }
+  try {
+    const url = `/ask?question=${encodeURIComponent(userMessage)}`;
+    const response = await fetch(url, {
+      method: "GET",
+      headers: authHeaders(),
+    });
+    const text = await response.text();
 
-        let data = null;
-        try { data = JSON.parse(text); } catch (e) { /* plain text response */ }
-        if (response.status === 401) {
-            loadingMessage.remove();
-            requireLogin();
-            return;
-        }
-        loadingMessage.classList.remove("loading");
-        loadingMessage.innerText = (data && data.message) || `요청에 실패했습니다 (HTTP ${response.status}).`;
-    } catch (error) {
-        loadingMessage.classList.remove("loading");
-        loadingMessage.innerText = "서버 연결에 실패했습니다.";
+    if (response.ok) {
+      loadingMessage.classList.remove("loading");
+
+      let answer = text;
+      let messageId = null;
+      let source = null;
+      try {
+        const parsed = JSON.parse(text);
+        answer = parsed.answer != null ? parsed.answer : text;
+        messageId = parsed.messageId != null ? parsed.messageId : null;
+        source = parsed.source || null;
+      } catch (e) {
+        /* 구버전 평문 응답 호환 */
+      }
+
+      loadingMessage.innerText = answer;
+
+      if (source) appendSourceLine(source);
+
+      const titleEl = document.getElementById("current-session-title");
+      if (!titleEl.innerText.trim() || titleEl.innerText === "새 채팅") {
+        setCurrentSessionTitle(userMessage);
+      }
+
+      if (messageId != null) {
+        appendFeedbackWidget(messageId, null, null);
+        setFeedbackPending(true);
+      }
+
+      await loadSessions(false);
+      return;
     }
+
+    let data = null;
+    try {
+      data = JSON.parse(text);
+    } catch (e) {
+      /* plain text response */
+    }
+    if (response.status === 401) {
+      loadingMessage.remove();
+      requireLogin();
+      return;
+    }
+    loadingMessage.classList.remove("loading");
+    loadingMessage.innerText =
+      (data && data.message) ||
+      `요청에 실패했습니다 (HTTP ${response.status}).`;
+  } catch (error) {
+    loadingMessage.classList.remove("loading");
+    loadingMessage.innerText = "서버 연결에 실패했습니다.";
+  }
 }
 
 function renderMessages(messages) {
-    const chatWindow = document.getElementById("chat-window");
-    chatWindow.innerHTML = "";
+  const chatWindow = document.getElementById("chat-window");
+  chatWindow.innerHTML = "";
+  setFeedbackPending(false);
 
-    if (messages.length === 0) {
-        addMessage("bot", "새 채팅입니다. 궁금한 점을 물어보세요.");
-        return;
+  if (messages.length === 0) {
+    addMessage("bot", "새 채팅입니다. 궁금한 점을 물어보세요.");
+    return;
+  }
+
+  let lastBotIndex = -1;
+  messages.forEach((m, i) => {
+    if (m.role !== "user") lastBotIndex = i;
+  });
+
+  messages.forEach((message, i) => {
+    const type = message.role === "user" ? "user" : "bot";
+    addMessage(type, message.content);
+
+    if (type === "bot" && message.messageId != null) {
+      if (message.rating) {
+        appendFeedbackWidget(message.messageId, message.rating, message.reason);
+      } else {
+        appendFeedbackWidget(message.messageId, null, null);
+        if (i === lastBotIndex) setFeedbackPending(true);
+      }
     }
-
-    messages.forEach(message => {
-        addMessage(message.role === "user" ? "user" : "bot", message.content);
-    });
+  });
 }
 
 function resetChatWindow(message) {
-    const chatWindow = document.getElementById("chat-window");
-    chatWindow.innerHTML = "";
-    addMessage("bot", message);
+  const chatWindow = document.getElementById("chat-window");
+  chatWindow.innerHTML = "";
+  setFeedbackPending(false);
+  addMessage("bot", message);
 }
 
 function addMessage(type, text) {
-    const chatWindow = document.getElementById("chat-window");
-    const messageDiv = document.createElement("div");
-    messageDiv.className = "message " + type;
-    messageDiv.innerText = text;
+  const chatWindow = document.getElementById("chat-window");
+  const messageDiv = document.createElement("div");
+  messageDiv.className = "message " + type;
+  messageDiv.innerText = text;
 
-    chatWindow.appendChild(messageDiv);
-    chatWindow.scrollTop = chatWindow.scrollHeight;
+  chatWindow.appendChild(messageDiv);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
 
-    return messageDiv;
+  return messageDiv;
 }
 
 function addLoadingMessage() {
-    const chatWindow = document.getElementById("chat-window");
-    const messageDiv = document.createElement("div");
-    messageDiv.className = "message bot loading";
-    messageDiv.innerHTML = '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
+  const chatWindow = document.getElementById("chat-window");
+  const messageDiv = document.createElement("div");
+  messageDiv.className = "message bot loading";
+  messageDiv.innerHTML =
+    '<span class="dot"></span><span class="dot"></span><span class="dot"></span>';
 
-    chatWindow.appendChild(messageDiv);
-    chatWindow.scrollTop = chatWindow.scrollHeight;
+  chatWindow.appendChild(messageDiv);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
 
-    return messageDiv;
+  return messageDiv;
+}
+
+// ===== 피드백 (필수) =====
+
+function setFeedbackPending(pending) {
+  feedbackPending = pending;
+  const hint = document.getElementById("feedback-hint");
+  const sendBtn = document.getElementById("send-btn");
+  const input = document.getElementById("user-input");
+  if (hint) hint.classList.toggle("hidden", !pending);
+  if (sendBtn) sendBtn.disabled = pending;
+  if (input) {
+    input.disabled = pending;
+    input.placeholder = pending
+      ? "답변에 대한 피드백을 먼저 남겨주세요."
+      : "질문을 입력하세요...";
+  }
+}
+
+function flashFeedbackHint() {
+  const hint = document.getElementById("feedback-hint");
+  if (!hint) return;
+  hint.classList.remove("hidden");
+  hint.classList.remove("shake");
+  // 리플로우 후 애니메이션 재적용
+  void hint.offsetWidth;
+  hint.classList.add("shake");
+}
+
+function appendSourceLine(source) {
+  const chatWindow = document.getElementById("chat-window");
+  const el = document.createElement("div");
+  el.className = "source-line";
+  el.textContent = "출처: " + source;
+  chatWindow.appendChild(el);
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function appendFeedbackWidget(messageId, rating, reason) {
+  const chatWindow = document.getElementById("chat-window");
+  chatWindow.appendChild(createFeedbackWidget(messageId, rating, reason));
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
+
+function createFeedbackWidget(messageId, existingRating, existingReason) {
+  const wrap = document.createElement("div");
+  wrap.className = "feedback";
+  wrap.dataset.messageId = messageId;
+
+  if (existingRating) {
+    lockFeedbackWidget(wrap, existingRating, existingReason);
+    return wrap;
+  }
+
+  const row = document.createElement("div");
+  row.className = "fb-row";
+
+  const q = document.createElement("span");
+  q.className = "fb-q";
+  q.textContent = "이 답변이 도움이 되었나요?";
+
+  const up = document.createElement("button");
+  up.type = "button";
+  up.className = "fb-btn fb-up";
+  up.textContent = "👍";
+
+  const down = document.createElement("button");
+  down.type = "button";
+  down.className = "fb-btn fb-down";
+  down.textContent = "👎";
+
+  row.append(q, up, down);
+
+  const reasons = document.createElement("div");
+  reasons.className = "fb-reasons hidden";
+  FEEDBACK_REASONS.forEach(([value, label]) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "fb-chip";
+    chip.dataset.reason = value;
+    chip.textContent = label;
+    chip.addEventListener("click", async () => {
+      const ok = await submitFeedback(messageId, "DISLIKE", value, null);
+      if (ok) {
+        lockFeedbackWidget(wrap, "DISLIKE", value);
+        setFeedbackPending(false);
+      }
+    });
+    reasons.appendChild(chip);
+  });
+
+  up.addEventListener("click", async () => {
+    const ok = await submitFeedback(messageId, "LIKE", null, null);
+    if (ok) {
+      lockFeedbackWidget(wrap, "LIKE", null);
+      setFeedbackPending(false);
+    }
+  });
+
+  down.addEventListener("click", () => {
+    down.classList.add("active");
+    reasons.classList.remove("hidden");
+  });
+
+  wrap.append(row, reasons);
+  return wrap;
+}
+
+function lockFeedbackWidget(wrap, rating, reason) {
+  const messageId = wrap.dataset.messageId;
+  wrap.innerHTML = "";
+
+  const summary = document.createElement("div");
+  summary.className = "fb-summary";
+  if (rating === "LIKE") {
+    summary.textContent = "👍 도움이 됐어요";
+  } else {
+    const label = FEEDBACK_REASON_LABEL[reason];
+    summary.textContent = "👎 별로예요" + (label ? ` · ${label}` : "");
+  }
+
+  // 코멘트는 항상 선택적으로 추가 가능
+  const commentWrap = document.createElement("div");
+  commentWrap.className = "fb-comment-wrap";
+
+  const ta = document.createElement("textarea");
+  ta.className = "fb-comment";
+  ta.rows = 2;
+  ta.placeholder = "(선택) 의견을 더 남겨주세요";
+
+  const submit = document.createElement("button");
+  submit.type = "button";
+  submit.className = "fb-comment-submit";
+  submit.textContent = "의견 보내기";
+
+  const done = document.createElement("span");
+  done.className = "fb-done hidden";
+  done.textContent = "감사합니다!";
+
+  submit.addEventListener("click", async () => {
+    const comment = ta.value.trim();
+    if (!comment) return;
+    const ok = await submitFeedback(messageId, rating, reason, comment);
+    if (ok) {
+      // 의견을 보내면 입력창(textarea + 버튼)을 없애고 감사 인사만 남긴다.
+      commentWrap.remove();
+      done.classList.remove("hidden");
+    }
+  });
+
+  commentWrap.append(ta, submit);
+  wrap.append(summary, commentWrap, done);
+}
+
+async function submitFeedback(messageId, rating, reason, comment) {
+  try {
+    const response = await fetch("/api/feedback", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify({ messageId, rating, reason, comment }),
+    });
+    if (response.status === 401) {
+      requireLogin();
+      return false;
+    }
+    return response.ok;
+  } catch (e) {
+    return false;
+  }
 }
 
 function requireLogin() {
-    activeSessionId = null;
-    renderSessionEmpty("로그인이 필요합니다.");
-    document.getElementById("login-panel").classList.remove("hidden");
-    addMessage("bot", "채팅을 사용하려면 로그인해주세요.");
+  activeSessionId = null;
+  setFeedbackPending(false);
+  // 토큰이 만료/무효라 401 이 온 경우이므로 정리하고 게스트 상태로 전환
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  showAuthTab("login");
+  updateAuthUI();
+  renderSessionEmpty("로그인이 필요합니다.");
 }
 
 function markActiveSession(sessionId) {
-    document.querySelectorAll(".session-item").forEach(item => {
-        item.classList.toggle("active", Number(item.dataset.sessionId) === Number(sessionId));
-    });
+  document.querySelectorAll(".session-item").forEach((item) => {
+    item.classList.toggle(
+      "active",
+      Number(item.dataset.sessionId) === Number(sessionId),
+    );
+  });
 }
 
-function setCurrentSessionTitle(session) {
-    document.getElementById("current-session-title").innerText = `채팅방 #${session.sessionId}`;
+function setCurrentSessionTitle(title) {
+  const text = title && title.trim() ? title.trim() : "새 채팅";
+  document.getElementById("current-session-title").innerText = text;
 }
 
 function formatSessionTitle(session) {
-    return `채팅방 #${session.sessionId}`;
+  return session.title && session.title.trim()
+    ? session.title.trim()
+    : "새 채팅";
 }
 
 function formatDate(value) {
-    if (!value) return "";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return "";
-    return new Intl.DateTimeFormat("ko-KR", {
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit"
-    }).format(date);
+  if (!value) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("ko-KR", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(date);
 }

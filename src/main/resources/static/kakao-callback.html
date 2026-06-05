@@ -1,0 +1,70 @@
+<!doctype html>
+<!-- 카카오 로그인 버튼을 눌러 카카오 로그인 창에서 인증이 완료된 후, 카카오 인증 서버가 리다이렉트하는 페이지입니다.
+     이 페이지에서는 URL 쿼리 파라미터로 전달된 인가 코드(authorization code)를 백엔드 API로 전달하여 최종적으로 액세스 토큰을 발급받고,
+      로그인 상태를 업데이트한 뒤 메인 페이지로 이동합니다. -->
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>카카오 로그인 처리 중…</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <div class="auth-gate">
+      <div class="auth-card">
+        <div class="auth-brand">
+          <p class="eyebrow">SSAFY</p>
+          <h1>AI 챗봇</h1>
+          <p class="auth-sub" id="kakao-status">카카오 로그인 처리 중입니다…</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (async function () {
+        const statusEl = document.getElementById("kakao-status");
+        const params = new URLSearchParams(window.location.search);
+        const code = params.get("code");
+        const error = params.get("error");
+
+        function fail(message) {
+          statusEl.className = "auth-sub error";
+          statusEl.innerText = message + " 잠시 후 로그인 화면으로 이동합니다.";
+          setTimeout(() => {
+            window.location.replace("index.html");
+          }, 2500);
+        }
+
+        if (error || !code) {
+          fail("카카오 로그인이 취소되었거나 실패했습니다.");
+          return;
+        }
+
+        // 인가 URL에 사용된 redirect URI 와 정확히 일치해야 한다 (이 페이지의 주소).
+        const redirectUri = window.location.origin + window.location.pathname;
+
+        try {
+          const response = await fetch("/api/auth/kakao/login", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ code, redirectUri }),
+          });
+          const data = await response.json();
+
+          if (response.ok && data.accessToken) {
+            localStorage.setItem("accessToken", data.accessToken);
+            if (data.refreshToken) {
+              localStorage.setItem("refreshToken", data.refreshToken);
+            }
+            window.location.replace("index.html");
+          } else {
+            fail((data && data.message) || "카카오 로그인에 실패했습니다.");
+          }
+        } catch (e) {
+          fail("서버에 연결할 수 없습니다.");
+        }
+      })();
+    </script>
+  </body>
+</html>

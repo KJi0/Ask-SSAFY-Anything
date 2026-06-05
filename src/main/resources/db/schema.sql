@@ -1,9 +1,9 @@
 -- MySQL 8.x schema for SsafyBot
 -- /clear 동작: chat_session 행은 hard delete, 메시지는 session_id NULL 로 남김.
 
--- user
-DROP DATABASE IF EXISTS ssafybot;
-CREATE DATABASE ssafybot DEFAULT CHARACTER SET utf8mb4;
+-- 접속 URL이 이미 ssafybot 스키마를 지정하므로 DB 는 사전에 존재해야 함.
+-- spring.sql.init.mode=always 로 매 기동마다 실행되므로 IF NOT EXISTS 로 멱등 처리.
+CREATE DATABASE IF NOT EXISTS ssafybot;
 USE ssafybot;
 
 CREATE TABLE IF NOT EXISTS `user` (
@@ -70,16 +70,19 @@ CREATE TABLE IF NOT EXISTS feedback (
     message_id BIGINT       NOT NULL,
     user_id    VARCHAR(40)  NOT NULL,
     rating     ENUM('LIKE', 'DISLIKE') NOT NULL,
+    -- DISLIKE 시 선택하는 이유 칩(정보 부정확 / 못 찾음 / 엉뚱함). LIKE 면 NULL.
+    reason     ENUM('INACCURATE', 'NOT_FOUND', 'IRRELEVANT') NULL,
     comment    VARCHAR(500) NULL,
     created_at DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    UNIQUE KEY uk_feedback_msg_user (message_id, user_id),
+    -- 메시지 1개당 피드백 1개 
+    UNIQUE KEY uk_feedback_msg (message_id),
     KEY idx_feedback_user (user_id),
     CONSTRAINT fk_feedback_msg  FOREIGN KEY (message_id) REFERENCES chat_messages (message_id) ON DELETE CASCADE,
     CONSTRAINT fk_feedback_user FOREIGN KEY (user_id)    REFERENCES `user` (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- refresh_tokens (ERD 외, JWT refresh 토큰 저장용)
+-- refresh_tokens (JWT refresh 토큰 저장용)
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_id   BIGINT       NOT NULL AUTO_INCREMENT,
     user_id    VARCHAR(40)  NOT NULL,
@@ -93,16 +96,26 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     CONSTRAINT fk_refresh_user FOREIGN KEY (user_id) REFERENCES `user` (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- qa_references (`rank` 는 MySQL 예약어라 백틱 필수)
+-- 답변이 참조한 자료 (`rank` 는 MySQL 예약어라 백틱 필수)
+-- kind: 답변이 근거한 출처 계층.
+--   CRAWL = SSAFY 공식사이트 실시간 크롤링(공지/FAQ)
+--   QA    = 오픈채팅방 Q&A 페어(벡터DB)   ← answer_speaker/answer_time/cohort 사용
+--   DOC   = 내부 문서 청크(벡터DB)
+--   WEB   = 일반 웹 검색(Serper)
+--   LLM   = 모델 자체 답변(출처 없음)
 CREATE TABLE IF NOT EXISTS qa_references (
-    id         BIGINT       NOT NULL AUTO_INCREMENT,
-    message_id BIGINT       NOT NULL,
-    source     VARCHAR(500) NULL,
-    kind       ENUM('QA', 'DOC') NOT NULL,
-    question   TEXT         NULL,
-    answer     TEXT         NULL,
-    similarity FLOAT        NULL,
-    `rank`     SMALLINT     NULL,
+    id             BIGINT       NOT NULL AUTO_INCREMENT,
+    message_id     BIGINT       NOT NULL,
+    source         VARCHAR(500) NULL,
+    kind           ENUM('CRAWL', 'QA', 'DOC', 'WEB', 'LLM') NOT NULL,
+    question       TEXT         NULL,
+    answer         TEXT         NULL,
+    -- QA(오픈채팅) 출처일 때 누가/언제/몇 기에 답했는지 (그 외 kind 는 NULL)
+    answer_speaker VARCHAR(100) NULL,
+    answer_time    VARCHAR(60)  NULL,
+    cohort         VARCHAR(40)  NULL,
+    similarity     FLOAT        NULL,
+    `rank`         SMALLINT     NULL,
     PRIMARY KEY (id),
     KEY idx_qaref_msg (message_id),
     CONSTRAINT fk_qaref_msg FOREIGN KEY (message_id) REFERENCES chat_messages (message_id) ON DELETE CASCADE
