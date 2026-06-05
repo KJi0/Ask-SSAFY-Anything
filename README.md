@@ -43,10 +43,11 @@
 
 | 분류 | 기술 |
 |------|------|
-| **Frontend** | (미정), HTML, CSS, JavaScript |
-| **Backend** | Spring Boot, Java, JWT 토큰 + 카카오 |
+| **Frontend** | HTML, CSS, JavaScript |
+| **Backend** | Spring Boot, Java, MyBatis, JWT + Kakao OAuth |
 | **Database** | MySQL |
-| **Server** | AWS |
+| **Infra** | AWS EC2, Docker |
+| **Web Server** | Nginx Reverse Proxy
 | **AI** | Gemini API, Chroma DB |
 | **협업 도구** | GitLab / GitHub, Notion, Jira |
 
@@ -54,7 +55,34 @@
 
 ## 4. 구조 및 설계
 
-> 진행중
+* **Server URL:** `https://askssafy.cloud`
+* 추후 인프라 아키텍처 다이어그램 삽입
+
+```text
+사용자 브라우저
+   |
+   | HTTPS
+   v
+Gabia Domain (askssafy.cloud)
+   |
+   v
+AWS EC2
+   |
+   v
+Nginx Reverse Proxy (:80 / :443)
+   |
+   v
+Spring Boot App Container (:8080)
+   |
+   |---------------------> Amazon RDS MySQL
+   |
+   | Docker Internal Network
+   v
+FastAPI RAG Container (:8000)
+   |
+   |---------------------> ChromaDB Vector Store
+   |---------------------> Gemini API
+```
 
 ---
 
