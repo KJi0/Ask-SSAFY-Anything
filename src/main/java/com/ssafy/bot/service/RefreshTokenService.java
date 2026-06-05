@@ -55,6 +55,10 @@ public class RefreshTokenService {
         refreshTokenDao.revokeByTokenHash(hash(refreshToken), Instant.now());
     }
 
+    public void revokeAllForUser(String userId) {
+        refreshTokenDao.revokeByUserId(userId, Instant.now());
+    }
+
     public long refreshTokenExpirationSeconds() {
         return refreshTokenExpirationSeconds;
     }

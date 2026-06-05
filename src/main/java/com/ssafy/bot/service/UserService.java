@@ -70,6 +70,10 @@ public class UserService {
                 .orElseThrow(InvalidCredentialsException::new);
     }
 
+    public void withdraw(String userId) {
+        userDao.softDelete(userId);
+    }
+
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }

@@ -21,4 +21,9 @@ public interface RefreshTokenDao {
             @Param("tokenHash") String tokenHash,
             @Param("revokedAt") Instant revokedAt
     );
+
+    int revokeByUserId(
+            @Param("userId") String userId,
+            @Param("revokedAt") Instant revokedAt
+    );
 }
