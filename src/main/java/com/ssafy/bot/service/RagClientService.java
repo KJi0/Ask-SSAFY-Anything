@@ -62,7 +62,7 @@ public class RagClientService {
                     null, List.of());
         } catch (Exception e) {
             return new RagResult(
-                    "RAG server call failed. Please check that chatbot_mvp/servers is running on the configured port.",
+                    "현재 RAG 서버에 연결할 수 없습니다. 관리자에게 문의하세요.",
                     null, List.of());
         }
     }
