@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bot.dao.SuggestionDao">
+
+    <insert id="insert" parameterType="Suggestion" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO suggestion (user_id, category, content, contact, status, created_at)
+        VALUES (
+            #{userId}, #{category}, #{content}, #{contact},
+            COALESCE(#{status}, 'OPEN'),
+            COALESCE(#{createdAt}, CURRENT_TIMESTAMP(6))
+        )
+    </insert>
+
+</mapper>
