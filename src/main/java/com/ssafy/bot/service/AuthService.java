@@ -67,6 +67,14 @@ public class AuthService {
         refreshTokenService.revoke(refreshToken);
     }
 
+    @Transactional
+    public void withdraw(String accessToken) {
+        String userId = jwtService.verifyAndGetUserId(accessToken);
+        userService.findActiveById(userId);
+        userService.withdraw(userId);
+        refreshTokenService.revokeAllForUser(userId);
+    }
+
     private AuthResponse issueTokens(User user) {
         String accessToken = jwtService.createAccessToken(user);
         String refreshToken = refreshTokenService.issue(user.getUserId());
