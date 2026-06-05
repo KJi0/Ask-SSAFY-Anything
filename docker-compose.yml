@@ -3,7 +3,7 @@ services:
     build: .
     container_name: ssafybot-app
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
@@ -24,8 +24,6 @@ services:
       context: ./chatbot_mvp
       dockerfile: servers/Dockerfile
     container_name: ssafybot-rag
-    ports:
-      - "8000:8000"
     environment:
       GMS_KEY: ${GMS_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL}
