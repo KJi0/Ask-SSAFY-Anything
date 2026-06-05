@@ -82,6 +82,27 @@ CREATE TABLE IF NOT EXISTS feedback (
     CONSTRAINT fk_feedback_user FOREIGN KEY (user_id)    REFERENCES `user` (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- suggestion (건의사항)
+-- 특정 메시지와 무관함!!
+-- 사용자가 삭제돼도 건의는 보존하기 위해 NULL 허용 + ON DELETE SET NULL.
+CREATE TABLE IF NOT EXISTS suggestion (
+    id         BIGINT        NOT NULL AUTO_INCREMENT,
+    user_id    VARCHAR(40)   NULL,
+    -- 건의 유형: FEATURE(기능 제안) / BUG(오류 신고) / CONTENT(내용·답변 품질) / ETC(기타)
+    category   ENUM('FEATURE', 'BUG', 'CONTENT', 'ETC') NOT NULL DEFAULT 'ETC',
+    content    VARCHAR(2000) NOT NULL,
+    -- 회신 받을 이메일 (선택)
+    contact    VARCHAR(255)  NULL,
+    -- 관리자 처리 상태: OPEN(접수) / REVIEWED(검토함) / DONE(반영함)
+    status     ENUM('OPEN', 'REVIEWED', 'DONE') NOT NULL DEFAULT 'OPEN',
+    created_at DATETIME(6)   NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (id),
+    KEY idx_suggestion_user (user_id),
+    KEY idx_suggestion_created (created_at),
+    CONSTRAINT fk_suggestion_user FOREIGN KEY (user_id)
+        REFERENCES `user` (user_id) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- refresh_tokens (JWT refresh 토큰 저장용)
 CREATE TABLE IF NOT EXISTS refresh_tokens (
     token_id   BIGINT       NOT NULL AUTO_INCREMENT,
