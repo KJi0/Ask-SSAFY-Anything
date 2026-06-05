@@ -6,6 +6,7 @@
     <resultMap id="ChatSessionResult" type="ChatSession">
         <id     property="sessionId" column="session_id"/>
         <result property="userId"    column="user_id"/>
+        <result property="title"     column="title"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
     </resultMap>
@@ -26,10 +27,16 @@
     </select>
 
     <select id="findByUserId" resultMap="ChatSessionResult">
-        SELECT session_id, user_id, created_at, updated_at
-        FROM chat_session
-        WHERE user_id = #{userId}
-        ORDER BY updated_at DESC
+        SELECT s.session_id, s.user_id, s.created_at, s.updated_at,
+               (SELECT m.content
+                  FROM chat_messages m
+                 WHERE m.session_id = s.session_id
+                   AND m.role = 'USER'
+                 ORDER BY m.message_id ASC
+                 LIMIT 1) AS title
+        FROM chat_session s
+        WHERE s.user_id = #{userId}
+        ORDER BY s.updated_at DESC
     </select>
 
     <update id="touch">

@@ -15,6 +15,7 @@ public class ChatSession {
 
     private Long sessionId;
     private String userId;
+    private String title;
     private Instant createdAt;
     private Instant updatedAt;
 }

@@ -2,14 +2,55 @@
     box-sizing: border-box;
 }
 
+/* 범용 숨김 유틸 (.app-stage/.auth-gate 등 자체 display 규칙을 항상 이기도록 !important) */
+.hidden {
+    display: none !important;
+}
+
 body {
     min-height: 100vh;
     margin: 0;
     font-family: 'Noto Sans KR', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     background: linear-gradient(135deg, #68dcff 0%, #f7fbff 100%);
     display: flex;
+    flex-direction: column;
+}
+
+.ad-banner {
+    flex: 0 0 auto;
+    width: 100%;
+    display: flex;
     justify-content: center;
     align-items: center;
+    padding: 10px 16px;
+    background: #d1d5db;
+    border-bottom: 1px solid #b9bfc7;
+}
+
+.ad-slot {
+    width: min(970px, 100%);
+    height: 90px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px dashed #9aa1ab;
+    border-radius: 12px;
+    background: #e5e7eb;
+    color: #5b626b;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-align: center;
+    padding: 0 16px;
+}
+
+.app-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 16px;
 }
 
 button {
@@ -23,9 +64,142 @@ button:hover {
     transform: translateY(-1px);
 }
 
+/* ===== 로그인 게이트 (첫 화면) ===== */
+.auth-gate {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 24px 16px;
+}
+
+.auth-card {
+    width: min(400px, 100%);
+    background: #ffffff;
+    border-radius: 18px;
+    box-shadow: 0 16px 40px rgba(0, 70, 120, 0.18);
+    padding: 32px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.auth-brand {
+    text-align: center;
+}
+
+.auth-sub {
+    margin: 8px 0 0;
+    color: #5a6b75;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.auth-sub.error {
+    color: #c92a2a;
+}
+
+.auth-tabs {
+    display: flex;
+    gap: 6px;
+    padding: 4px;
+    background: #eef4f8;
+    border-radius: 999px;
+}
+
+.auth-tab {
+    flex: 1;
+    padding: 9px 0;
+    border-radius: 999px;
+    background: transparent;
+    color: #5a6b75;
+    font-size: 14px;
+}
+
+.auth-tab.active {
+    background: #ffffff;
+    color: #0c5e88;
+    box-shadow: 0 2px 6px rgba(0, 70, 120, 0.12);
+}
+
+.auth-tab:hover {
+    transform: none;
+}
+
+.auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.auth-form button[type="submit"] {
+    margin-top: 2px;
+    padding: 11px 20px;
+    background: #00aeff;
+    color: #ffffff;
+    border-radius: 999px;
+    font-size: 14px;
+}
+
+.auth-form button[type="submit"]:hover {
+    background: #008ed1;
+}
+
+.auth-divider {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: #9aa7b1;
+    font-size: 12px;
+}
+
+.auth-divider::before,
+.auth-divider::after {
+    content: "";
+    flex: 1;
+    height: 1px;
+    background: #e1e8ee;
+}
+
+.kakao-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px 16px;
+    border-radius: 999px;
+    background: #fee500;
+    color: #191600;
+    font-size: 14px;
+}
+
+.kakao-btn:hover {
+    background: #f5dc00;
+}
+
+.kakao-icon {
+    display: inline-flex;
+    align-items: center;
+}
+
+.kakao-consent {
+    margin: -6px 0 0;
+    text-align: center;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #8a98a3;
+}
+
+.kakao-consent a {
+    color: #007db8;
+    font-weight: 700;
+}
+
 .app-container {
-    width: min(1040px, calc(100vw - 32px));
-    height: min(760px, calc(100vh - 32px));
+    width: min(1040px, 100%);
+    height: min(760px, 100%);
     background: #ffffff;
     border-radius: 16px;
     box-shadow: 0 16px 40px rgba(0, 70, 120, 0.18);
@@ -86,7 +260,6 @@ h1 {
 
 .icon-btn:hover,
 .new-chat-btn:hover,
-.signup-content button:hover,
 #send-btn:hover {
     background: #008ed1;
 }
@@ -189,45 +362,6 @@ h1 {
     background: rgba(255, 255, 255, 0.3);
 }
 
-.signup-panel {
-    background: #e8f0fe;
-    border-bottom: 1px solid #c8d9e7;
-    overflow: hidden;
-    transition: max-height 0.3s ease, padding 0.3s ease;
-}
-
-.signup-panel.hidden {
-    max-height: 0;
-    padding: 0 15px;
-}
-
-.signup-panel:not(.hidden) {
-    max-height: 340px;
-    padding: 15px;
-}
-
-.signup-content {
-    text-align: center;
-    transition: transform 0.3s ease;
-}
-
-.signup-panel.hidden .signup-content {
-    transform: translateY(-100%);
-}
-
-.signup-content p {
-    margin: 5px 0;
-    font-size: 13px;
-    color: #333;
-}
-
-.signup-content form {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-top: 8px;
-}
-
 input {
     min-width: 0;
     padding: 10px 12px;
@@ -242,12 +376,29 @@ input:focus {
     box-shadow: 0 0 0 3px rgba(0, 174, 255, 0.16);
 }
 
-.signup-content button {
-    padding: 9px 20px;
-    background: #00aeff;
-    color: white;
-    border-radius: 999px;
-    font-size: 13px;
+.agree-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #333;
+    text-align: left;
+}
+
+.agree-row input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    padding: 0;
+    border-radius: 4px;
+    accent-color: #00aeff;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.agree-row a {
+    color: #007db8;
+    font-weight: 700;
 }
 
 #signup-status,
@@ -300,6 +451,163 @@ input:focus {
     background: #00aeff;
     color: white;
     border-radius: 999px;
+}
+
+#send-btn:disabled,
+.input-area input:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+#send-btn:disabled:hover {
+    transform: none;
+    background: #00aeff;
+}
+
+.feedback-hint {
+    padding: 8px 15px 0;
+    color: #c92a2a;
+    font-size: 12px;
+    background: #f0f6fa;
+}
+
+.feedback-hint.shake {
+    animation: fb-shake 0.4s ease;
+}
+
+@keyframes fb-shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-4px); }
+    75% { transform: translateX(4px); }
+}
+
+.source-line {
+    align-self: flex-start;
+    max-width: min(80%, 620px);
+    margin: -4px 0 2px;
+    padding-left: 4px;
+    font-size: 11px;
+    color: #8a98a3;
+    word-break: break-word;
+}
+
+/* ===== 피드백 위젯 ===== */
+.feedback {
+    align-self: flex-start;
+    max-width: min(80%, 620px);
+    margin: -2px 0 4px;
+    padding: 8px 12px;
+    border: 1px solid #e1e8ee;
+    border-radius: 12px;
+    background: #f7fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.fb-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.fb-q {
+    font-size: 12px;
+    color: #5a6b75;
+    margin-right: 2px;
+}
+
+.fb-btn {
+    width: 34px;
+    height: 28px;
+    border-radius: 8px;
+    background: #ffffff;
+    border: 1px solid #d4dee6;
+    font-size: 15px;
+    line-height: 1;
+}
+
+.fb-btn:hover {
+    background: #eef5fa;
+}
+
+.fb-btn.active {
+    border-color: #00aeff;
+    background: #e8f7ff;
+}
+
+.fb-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.fb-chip {
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #d4dee6;
+    color: #44545f;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.fb-chip:hover {
+    border-color: #00aeff;
+    background: #e8f7ff;
+    color: #0c5e88;
+}
+
+.fb-summary {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0c5e88;
+}
+
+.fb-comment-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.fb-comment {
+    width: 100%;
+    border: 1px solid #d4dee6;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    resize: vertical;
+    outline: none;
+}
+
+.fb-comment:focus {
+    border-color: #00aeff;
+    box-shadow: 0 0 0 3px rgba(0, 174, 255, 0.16);
+}
+
+.fb-comment-submit {
+    align-self: flex-start;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: #00aeff;
+    color: #ffffff;
+    font-size: 12px;
+}
+
+.fb-comment-submit:hover {
+    background: #008ed1;
+}
+
+.fb-comment-submit:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.fb-done {
+    font-size: 12px;
+    color: #16833a;
+    font-weight: 700;
 }
 
 .message {
@@ -357,14 +665,22 @@ input:focus {
 }
 
 @media (max-width: 760px) {
-    body {
-        align-items: stretch;
+    .ad-banner {
+        padding: 8px 8px 0;
+    }
+
+    .ad-slot {
+        height: 60px;
+    }
+
+    .app-stage {
+        padding: 8px;
     }
 
     .app-container {
-        width: 100vw;
-        height: 100vh;
-        border-radius: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 14px;
         grid-template-columns: 1fr;
         grid-template-rows: auto minmax(0, 1fr);
     }

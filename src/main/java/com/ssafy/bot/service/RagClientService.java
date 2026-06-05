@@ -10,6 +10,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import com.ssafy.bot.dto.ChatMessage;
+import com.ssafy.bot.dto.RagResult;
 
 @Service
 public class RagClientService {
@@ -28,18 +29,16 @@ public class RagClientService {
         this.resultsCount = resultsCount;
     }
 
-    public String ask(List<ChatMessage> history) {
+    public RagResult ask(List<ChatMessage> history) {
         if (history == null || history.isEmpty()) {
-            return "";
+            return new RagResult("", null, List.of());
         }
-        System.out.println("[DEBUG] history size: " + history.size());
-        System.out.println("[DEBUG] requestBody: " + new RagRequest(history));
-        
+
         try {
             var requestBody = new java.util.HashMap<String, Object>();
             requestBody.put("history", history);
-            
-            RagResponse response = client.post()
+
+            RagResult response = client.post()
                     .uri(uriBuilder -> uriBuilder
                             .path("/integrated-chat")
                             .queryParam("n_results", resultsCount)
@@ -47,25 +46,24 @@ public class RagClientService {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(requestBody)
                     .retrieve()
-                    .onStatus(status -> true, (req, res) -> {
-                        System.out.println("[DEBUG] HTTP method: " + req.getMethod());
-                        System.out.println("[DEBUG] status: " + res.getStatusCode());
-                    })
-                    .body(RagResponse.class);
+                    .body(RagResult.class);
+
             if (response == null || response.answer() == null || response.answer().isBlank()) {
-                return "RAG server response is empty.";
+                return new RagResult("RAG server response is empty.", null, List.of());
             }
-            if (response.source() == null || response.source().isBlank()) {
-                return response.answer();
-            }
-            return response.answer() + "\n\nSource: " + response.source();
+            return new RagResult(
+                    response.answer(),
+                    response.source(),
+                    response.references() != null ? response.references() : List.of()
+            );
         } catch (RestClientResponseException e) {
-            return "RAG server call failed. Status: " + e.getStatusCode() + ", body: " + e.getResponseBodyAsString();
+            return new RagResult(
+                    "RAG server call failed. Status: " + e.getStatusCode() + ", body: " + e.getResponseBodyAsString(),
+                    null, List.of());
         } catch (Exception e) {
-            return "RAG server call failed. Please check that chatbot_mvp/servers is running on the configured port.";
+            return new RagResult(
+                    "RAG server call failed. Please check that chatbot_mvp/servers is running on the configured port.",
+                    null, List.of());
         }
-    }
-    private record RagRequest(List<ChatMessage> history) {}
-    private record RagResponse(String answer, String source) {
     }
 }

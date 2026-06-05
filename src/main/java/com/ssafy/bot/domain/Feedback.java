@@ -17,6 +17,7 @@ public class Feedback {
     private Long messageId;
     private String userId;
     private FeedbackRating rating;
+    private FeedbackReason reason;
     private String comment;
     private Instant createdAt;
 }

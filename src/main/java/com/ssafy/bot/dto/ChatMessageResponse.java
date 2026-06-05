@@ -10,6 +10,8 @@ public record ChatMessageResponse(
         Long sessionId,
         String role,
         String content,
+        String rating,
+        String reason,
         Instant createdAt
 ) {
     public static ChatMessageResponse from(ChatMessage message) {
@@ -18,6 +20,8 @@ public record ChatMessageResponse(
                 message.getSessionId(),
                 toRoleString(message.getRole()),
                 message.getContent(),
+                message.getFeedbackRating() != null ? message.getFeedbackRating().name() : null,
+                message.getFeedbackReason() != null ? message.getFeedbackReason().name() : null,
                 message.getCreatedAt()
         );
     }

@@ -12,6 +12,8 @@
         <result property="modelName"       column="model_name"/>
         <result property="similarityScore" column="similarity_score"/>
         <result property="createdAt"       column="created_at"/>
+        <result property="feedbackRating"  column="fb_rating"/>
+        <result property="feedbackReason"  column="fb_reason"/>
     </resultMap>
 
     <insert id="insert" parameterType="ChatMessage" useGeneratedKeys="true" keyProperty="messageId">
@@ -23,11 +25,28 @@
         )
     </insert>
 
+    <select id="findById" resultMap="ChatMessageResult">
+        SELECT message_id, session_id, user_id, role, content, model_name, similarity_score, created_at
+        FROM chat_messages
+        WHERE message_id = #{messageId}
+    </select>
+
     <select id="findBySessionId" resultMap="ChatMessageResult">
         SELECT message_id, session_id, user_id, role, content, model_name, similarity_score, created_at
         FROM chat_messages
         WHERE session_id = #{sessionId}
         ORDER BY message_id ASC
+    </select>
+
+    <!-- 메시지 + 해당 메시지의 피드백 상태(LEFT JOIN). 프론트 표시용. -->
+    <select id="findBySessionIdWithFeedback" resultMap="ChatMessageResult">
+        SELECT m.message_id, m.session_id, m.user_id, m.role, m.content,
+               m.model_name, m.similarity_score, m.created_at,
+               f.rating AS fb_rating, f.reason AS fb_reason
+        FROM chat_messages m
+        LEFT JOIN feedback f ON f.message_id = m.message_id
+        WHERE m.session_id = #{sessionId}
+        ORDER BY m.message_id ASC
     </select>
 
     <select id="findByUserId" resultMap="ChatMessageResult">

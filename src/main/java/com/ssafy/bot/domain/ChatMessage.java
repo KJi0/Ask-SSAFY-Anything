@@ -21,4 +21,8 @@ public class ChatMessage {
     private String modelName;
     private Float similarityScore;
     private Instant createdAt;
+
+    // 메시지 조회 시 LEFT JOIN feedback 으로 채워지는 피드백 상태 (없으면 null).
+    private FeedbackRating feedbackRating;
+    private FeedbackReason feedbackReason;
 }

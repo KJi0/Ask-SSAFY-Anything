@@ -8,21 +8,23 @@
         <result property="messageId" column="message_id"/>
         <result property="userId"    column="user_id"/>
         <result property="rating"    column="rating"/>
+        <result property="reason"    column="reason"/>
         <result property="comment"   column="comment"/>
         <result property="createdAt" column="created_at"/>
     </resultMap>
 
     <!--
-      유저당 메시지 1피드백. 같은 (message_id, user_id) 로 재제출하면 rating/comment 갱신.
+      메시지당 피드백 1개. 같은 message_id 로 재제출하면 rating/comment 갱신.
     -->
     <insert id="upsert" parameterType="Feedback" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO feedback (message_id, user_id, rating, comment, created_at)
+        INSERT INTO feedback (message_id, user_id, rating, reason, comment, created_at)
         VALUES (
-            #{messageId}, #{userId}, #{rating}, #{comment},
+            #{messageId}, #{userId}, #{rating}, #{reason}, #{comment},
             COALESCE(#{createdAt}, CURRENT_TIMESTAMP(6))
         )
         ON DUPLICATE KEY UPDATE
             rating  = VALUES(rating),
+            reason  = VALUES(reason),
             comment = VALUES(comment)
     </insert>
 
