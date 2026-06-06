@@ -1,10 +1,13 @@
--- MySQL 8.x schema for SsafyBot
+-- MySQL 8.x baseline schema for SsafyBot (Flyway V1)
 -- /clear 동작: chat_session 행은 hard delete, 메시지는 session_id NULL 로 남김.
-
--- 접속 URL이 이미 ssafybot 스키마를 지정하므로 DB 는 사전에 존재해야 함.
--- spring.sql.init.mode=always 로 매 기동마다 실행되므로 IF NOT EXISTS 로 멱등 처리.
-CREATE DATABASE IF NOT EXISTS ssafybot;
-USE ssafybot;
+--
+-- 이 파일은 "기존 운영 DB 가 이미 가지고 있던 상태"를 나타낸다.
+--   - 기존 DB: baseline-on-migrate 로 이 V1 은 실행되지 않고 '적용됨'으로만 기록된다.
+--   - 신규 DB: 이 V1 이 실행되어 아래 테이블이 생성된 뒤 V2 가 이어서 적용된다.
+-- 따라서 qa_references 는 일부러 '옛 구조'로 둔다. 변경분은 V2 에서 ALTER 한다.
+--
+-- Flyway 는 JDBC URL 이 가리키는 스키마(ssafybot) 안에서 실행되므로
+-- CREATE DATABASE / USE 는 두지 않는다. (DB 자체는 사전에 존재해야 함)
 
 CREATE TABLE IF NOT EXISTS `user` (
     user_id       VARCHAR(40)  NOT NULL,
@@ -75,7 +78,7 @@ CREATE TABLE IF NOT EXISTS feedback (
     comment    VARCHAR(500) NULL,
     created_at DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
-    -- 메시지 1개당 피드백 1개 
+    -- 메시지 1개당 피드백 1개
     UNIQUE KEY uk_feedback_msg (message_id),
     KEY idx_feedback_user (user_id),
     CONSTRAINT fk_feedback_msg  FOREIGN KEY (message_id) REFERENCES chat_messages (message_id) ON DELETE CASCADE,
@@ -117,26 +120,17 @@ CREATE TABLE IF NOT EXISTS refresh_tokens (
     CONSTRAINT fk_refresh_user FOREIGN KEY (user_id) REFERENCES `user` (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 답변이 참조한 자료 (`rank` 는 MySQL 예약어라 백틱 필수)
--- kind: 답변이 근거한 출처 계층.
---   CRAWL = SSAFY 공식사이트 실시간 크롤링(공지/FAQ)
---   QA    = 오픈채팅방 Q&A 페어(벡터DB)   ← answer_speaker/answer_time/cohort 사용
---   DOC   = 내부 문서 청크(벡터DB)
---   WEB   = 일반 웹 검색(Serper)
---   LLM   = 모델 자체 답변(출처 없음)
+-- qa_references (옛 구조 — answer_speaker/answer_time/cohort 없음, kind=ENUM('QA','DOC'))
+-- 변경분은 V2__add_qa_reference_columns.sql 에서 ALTER 로 적용한다.
 CREATE TABLE IF NOT EXISTS qa_references (
-    id             BIGINT       NOT NULL AUTO_INCREMENT,
-    message_id     BIGINT       NOT NULL,
-    source         VARCHAR(500) NULL,
-    kind           ENUM('CRAWL', 'QA', 'DOC', 'WEB', 'LLM') NOT NULL,
-    question       TEXT         NULL,
-    answer         TEXT         NULL,
-    -- QA(오픈채팅) 출처일 때 누가/언제/몇 기에 답했는지 (그 외 kind 는 NULL)
-    answer_speaker VARCHAR(100) NULL,
-    answer_time    VARCHAR(60)  NULL,
-    cohort         VARCHAR(40)  NULL,
-    similarity     FLOAT        NULL,
-    `rank`         SMALLINT     NULL,
+    id         BIGINT       NOT NULL AUTO_INCREMENT,
+    message_id BIGINT       NOT NULL,
+    source     VARCHAR(500) NULL,
+    kind       ENUM('QA', 'DOC') NOT NULL,
+    question   TEXT         NULL,
+    answer     TEXT         NULL,
+    similarity FLOAT        NULL,
+    `rank`     SMALLINT     NULL,
     PRIMARY KEY (id),
     KEY idx_qaref_msg (message_id),
     CONSTRAINT fk_qaref_msg FOREIGN KEY (message_id) REFERENCES chat_messages (message_id) ON DELETE CASCADE
