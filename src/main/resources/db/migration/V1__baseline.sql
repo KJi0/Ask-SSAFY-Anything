@@ -73,8 +73,7 @@ CREATE TABLE IF NOT EXISTS feedback (
     message_id BIGINT       NOT NULL,
     user_id    VARCHAR(40)  NOT NULL,
     rating     ENUM('LIKE', 'DISLIKE') NOT NULL,
-    -- DISLIKE 시 선택하는 이유 칩(정보 부정확 / 못 찾음 / 엉뚱함). LIKE 면 NULL.
-    reason     ENUM('INACCURATE', 'NOT_FOUND', 'IRRELEVANT') NULL,
+    -- reason 컬럼은 옛 구조엔 없었음 → V3__add_feedback_reason.sql 에서 ALTER 로 추가한다.
     comment    VARCHAR(500) NULL,
     created_at DATETIME(6)  NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
