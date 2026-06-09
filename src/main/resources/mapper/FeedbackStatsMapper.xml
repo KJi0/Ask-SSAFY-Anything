@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ssafy.bot.dao.FeedbackStatsDao">
+
+    <!--
+      feedback(메시지당 1건) 을 그 답변의 top-1 출처(qa_references.rank = 0) 에 조인.
+      메시지당 rank=0 reference 는 1개라 fan-out(중복 카운트)이 없다.
+      MySQL 에서 SUM(boolean) 은 참=1/거짓=0 합산이라 그대로 카운트가 된다.
+      like_ratio 는 라플라스 보정 (likes+1)/(total+2).
+    -->
+
+    <delete id="clearKindStats">
+        DELETE FROM feedback_stats_by_kind
+    </delete>
+
+    <insert id="aggregateByKind">
+        INSERT INTO feedback_stats_by_kind
+            (kind, total, like_count, dislike_count,
+             not_found_count, wrong_answer_count, unclear_source_count, low_trust_count,
+             like_ratio, updated_at)
+        SELECT
+            q.kind,
+            COUNT(*),
+            SUM(f.rating = 'LIKE'),
+            SUM(f.rating = 'DISLIKE'),
+            -- reason 은 NULL(LIKE 피드백) 일 수 있어 그룹 전체가 NULL 이면 SUM 도 NULL → COALESCE 로 0 처리
+            COALESCE(SUM(f.reason = 'NOT_FOUND'), 0),
+            COALESCE(SUM(f.reason = 'WRONG_ANSWER'), 0),
+            COALESCE(SUM(f.reason = 'UNCLEAR_SOURCE'), 0),
+            COALESCE(SUM(f.reason = 'LOW_TRUST'), 0),
+            (SUM(f.rating = 'LIKE') + 1) / (COUNT(*) + 2),
+            NOW(6)
+        FROM feedback f
+        JOIN qa_references q
+              ON q.message_id = f.message_id
+             AND q.`rank` = 0
+        GROUP BY q.kind
+    </insert>
+
+    <delete id="clearSimilarityStats">
+        DELETE FROM feedback_stats_by_similarity
+    </delete>
+
+    <insert id="aggregateBySimilarity">
+        INSERT INTO feedback_stats_by_similarity
+            (sim_bucket, total, like_count, dislike_count, like_ratio, updated_at)
+        SELECT
+            FLOOR(q.similarity * 10),
+            COUNT(*),
+            SUM(f.rating = 'LIKE'),
+            SUM(f.rating = 'DISLIKE'),
+            (SUM(f.rating = 'LIKE') + 1) / (COUNT(*) + 2),
+            NOW(6)
+        FROM feedback f
+        JOIN qa_references q
+              ON q.message_id = f.message_id
+             AND q.`rank` = 0
+        WHERE q.similarity IS NOT NULL
+        GROUP BY FLOOR(q.similarity * 10)
+    </insert>
+
+</mapper>
