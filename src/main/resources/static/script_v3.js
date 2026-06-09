@@ -4,15 +4,17 @@ let activeSessionId = null;
 let feedbackPending = false;
 
 const FEEDBACK_REASONS = [
-  ["INACCURATE", "정보 부정확"],
-  ["NOT_FOUND", "못 찾음"],
-  ["IRRELEVANT", "엉뚱함"],
+  ["NOT_FOUND", "원하는 정보 못찾음"],
+  ["WRONG_ANSWER", "틀린 답변 신고"],
+  ["UNCLEAR_SOURCE", "출처 불분명"],
+  ["LOW_TRUST", "신뢰도 낮음"],
 ];
 
 const FEEDBACK_REASON_LABEL = {
-  INACCURATE: "정보 부정확",
-  NOT_FOUND: "못 찾음",
-  IRRELEVANT: "엉뚱함",
+  NOT_FOUND: "원하는 정보 못찾음",
+  WRONG_ANSWER: "틀린 답변 신고",
+  UNCLEAR_SOURCE: "출처 불분명",
+  LOW_TRUST: "신뢰도 낮음",
 };
 
 function authHeaders(extraHeaders = {}) {
@@ -104,6 +106,18 @@ function openSuggestionModal() {
 
 function closeSuggestionModal() {
   const modal = document.getElementById("suggestion-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+// 사용자 가이드 모달: 로그인 직후 챗봇 화면 위에 자동 노출 + 📖 버튼으로 다시 열기
+function openGuideModal() {
+  toggleSidebar(false); // 모바일에서 채팅목록 드롭다운이 열려 있으면 닫기
+  const modal = document.getElementById("guide-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeGuideModal() {
+  const modal = document.getElementById("guide-modal");
   if (modal) modal.classList.add("hidden");
 }
 
@@ -206,6 +220,20 @@ document.addEventListener("DOMContentLoaded", function () {
   if (suggestionForm)
     suggestionForm.addEventListener("submit", handleSuggestionSubmit);
 
+  // 사용자 가이드 모달
+  const guideBtn = document.getElementById("guide-btn");
+  if (guideBtn) guideBtn.addEventListener("click", openGuideModal);
+  const guideClose = document.getElementById("guide-close");
+  if (guideClose) guideClose.addEventListener("click", closeGuideModal);
+  const guideStartBtn = document.getElementById("guide-start-btn");
+  if (guideStartBtn) guideStartBtn.addEventListener("click", closeGuideModal);
+  const guideModal = document.getElementById("guide-modal");
+  if (guideModal)
+    guideModal.addEventListener("click", (event) => {
+      // 카드 바깥(오버레이) 클릭 시 닫기
+      if (event.target === guideModal) closeGuideModal();
+    });
+
   // 라이트/다크 토글 (현재 테마는 <head> 인라인 스크립트가 이미 적용했고, 버튼 아이콘만 맞춤)
   const themeToggle = document.getElementById("theme-toggle");
   if (themeToggle) themeToggle.addEventListener("click", toggleTheme);
@@ -231,6 +259,11 @@ document.addEventListener("DOMContentLoaded", function () {
   updateAuthUI();
 
   if (localStorage.getItem("accessToken")) {
+    // 카카오 로그인 콜백에서 돌아온 직후라면 사용자 가이드를 한 번 띄운다
+    if (sessionStorage.getItem("showGuideAfterLogin") === "1") {
+      sessionStorage.removeItem("showGuideAfterLogin");
+      openGuideModal();
+    }
     loadSessions();
   }
 });
@@ -265,10 +298,64 @@ async function handleLogout() {
 
   document.getElementById("current-session-title").innerText = "새 채팅";
 
+  // 로그인 화면에 남아있는 환영 문구·이전 입력값 정리
+  const loginStatus = document.getElementById("login-status");
+  const signupStatus = document.getElementById("signup-status");
+  if (loginStatus) {
+    loginStatus.className = "";
+    loginStatus.innerText = "";
+  }
+  if (signupStatus) {
+    signupStatus.className = "";
+    signupStatus.innerText = "";
+  }
+  document.getElementById("login-form").reset();
+  document.getElementById("signup-form").reset();
+
   showAuthTab("login");
   updateAuthUI();
   renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
   resetChatWindow("로그아웃되었습니다. 다시 로그인 후 이용해주세요.");
+}
+
+// 로그아웃/탈퇴 후 공통으로 쓰는 로컬 상태·화면 정리
+function clearLocalSession() {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  activeSessionId = null;
+  setFeedbackPending(false);
+  document.getElementById("current-session-title").innerText = "새 채팅";
+  document.getElementById("login-form").reset();
+  document.getElementById("signup-form").reset();
+  showAuthTab("login");
+  updateAuthUI();
+  renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
+}
+
+async function handleWithdraw() {
+  const confirmed = window.confirm(
+    "정말 회원탈퇴 하시겠어요?\n\n" +
+      "계정이 비활성화되어 더 이상 로그인할 수 없습니다.\n" +
+      "이 작업은 되돌릴 수 없습니다."
+  );
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch("/api/auth/me", {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!response.ok) {
+      alert("회원탈퇴에 실패했습니다. 잠시 후 다시 시도해주세요.");
+      return;
+    }
+  } catch (e) {
+    alert("서버에 연결할 수 없습니다.");
+    return;
+  }
+
+  clearLocalSession();
+  resetChatWindow("회원탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.");
 }
 
 async function handleLogin(e) {
@@ -300,6 +387,7 @@ async function handleLogin(e) {
       status.innerText = `${data.nickname}님, 환영합니다.`;
       e.target.reset();
       updateAuthUI();
+      openGuideModal();
       await loadSessions();
     } else {
       status.className = "error";
@@ -348,6 +436,7 @@ async function handleSignup(e) {
       status.innerText = `${data.nickname}님, 가입을 환영합니다.`;
       e.target.reset();
       updateAuthUI();
+      openGuideModal();
       await loadSessions();
     } else {
       status.className = "error";

@@ -40,8 +40,8 @@
     <div id="auth-gate" class="auth-gate">
       <div class="auth-card">
         <div class="auth-brand">
-          <p class="eyebrow">SSAFY</p>
-          <h1>AI 챗봇</h1>
+          <p class="eyebrow">SSAFY AI 챗봇</p>
+          <h1>Ask SSAFY Anything</h1>
           <p class="auth-sub">로그인하고 챗봇을 이용해보세요.</p>
         </div>
 
@@ -169,6 +169,17 @@
               </div>
             </div>
           </div>
+
+          <!-- 사이드바(app-container) 왼쪽 하단: 사용자 가이드 다시 보기 -->
+          <button
+            id="guide-btn"
+            class="guide-btn"
+            type="button"
+            title="사용자 가이드"
+            aria-label="사용자 가이드 열기"
+          >
+            📖 사용자 가이드
+          </button>
         </aside>
 
         <main class="chat-shell">
@@ -191,6 +202,13 @@
                 onclick="handleLogout()"
               >
                 로그아웃
+              </button>
+              <button
+                id="withdraw-btn"
+                class="withdraw-btn"
+                onclick="handleWithdraw()"
+              >
+                회원탈퇴
               </button>
             </div>
           </header>
@@ -256,7 +274,7 @@
               id="suggestion-content"
               rows="5"
               maxlength="2000"
-              placeholder="개선 아이디어나 불편한 점을 자유롭게 알려주세요."
+              placeholder="오류, 불편한 점, 개선 아이디어, 답변에 대한 부가설명 요청 등 어떠한 내용도 환영합니다."
               required
             ></textarea>
           </label>
@@ -273,6 +291,78 @@
           <button type="submit" class="modal-submit">보내기</button>
           <p id="suggestion-status" class="modal-status"></p>
         </form>
+      </div>
+    </div>
+
+    <!-- 사용자 가이드 모달 (로그인 직후 자동 노출 + 사이드바 📖 버튼으로 다시 열림) -->
+    <div id="guide-modal" class="modal-overlay hidden">
+      <div
+        class="modal-card guide-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="guide-modal-title"
+      >
+        <div class="modal-head">
+          <h2 id="guide-modal-title">SSAFY AI 챗봇 사용 가이드</h2>
+          <button
+            id="guide-close"
+            class="modal-close"
+            type="button"
+            aria-label="닫기"
+          >
+            ×
+          </button>
+        </div>
+
+        <p class="guide-intro"></p>
+        <ol class="guide-list">
+          <li>
+            <span class="guide-step-title">누가 만들었나요?</span>
+            SSAFY 15기 광주캠퍼스 교육생 3인이 만들었어요. AI 석사졸업생,
+            한양대학교 컴퓨터
+          </li>
+          <li>
+            <span class="guide-step-title">SSAFY 사무국과 관련 있나요?</span>
+            SSAFY 사무국과는 전혀 무관한 개인 프로젝트입니다. 프로젝트의 검증을
+            위해 강사님의 검수와 도움을 받았으며, 채팅을 통해 입력되는 정보는
+            사무국을 포함해 외부에 절대 공유되지 않습니다. 채팅 메시지에 대한
+            피드백을 통해 더 정확한 답변을 제공하기 위한 용도로만 사용됩니다.
+          </li>
+          <li>
+            <span class="guide-step-title"
+              >어떤 데이터가 사용되고, 답변 로직이 어떻게 되나요?</span
+            >
+            싸피는 대외비에 민감하기 때문에, SSAFY 내부 자료는 일절 사용하지
+            않았어요. 먼저 공개된 SSAFY 관련 웹사이트와 블로그 글을 크롤링해서
+            SSAFY 일반 정보에 대한 데이터셋을 구축했습니다. 여기에, 웹 크롤링
+            (SSAFY FAQ 페이지 등)을 추가했어요. 답변은 이 데이터셋과 사용자가
+            입력한 질문을 바탕으로 모두 구글의 Gemini API를 통해 생성됩니다.
+            (싸피에 입과하시게 되면 배우실 RAG입니다!)
+          </li>
+          <li>
+            <span class="guide-step-title"></span>
+            왼쪽 <strong>채팅 목록</strong>에서 이전 대화를 다시 열 수 있습니다.
+          </li>
+          <li>
+            <span class="guide-step-title">건의사항</span>
+            오류나 개선 아이디어가 있다면 사이드바의
+            <strong>📝</strong> 버튼으로 의견을 보내주세요.
+          </li>
+          <li>
+            <span class="guide-step-title">화면 설정</span>
+            오른쪽 위 <strong>🌙</strong> 버튼으로 라이트/다크 모드를 바꿀 수
+            있어요.
+          </li>
+        </ol>
+
+        <p class="guide-tip">
+          이 가이드는 언제든 왼쪽 아래
+          <strong>📖 사용자 가이드</strong> 버튼으로 다시 볼 수 있습니다.
+        </p>
+
+        <button id="guide-start-btn" class="modal-submit" type="button">
+          챗봇 시작하기
+        </button>
       </div>
     </div>
 

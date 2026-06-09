@@ -57,6 +57,8 @@
             if (data.refreshToken) {
               localStorage.setItem("refreshToken", data.refreshToken);
             }
+            // 메인 화면으로 돌아간 직후 사용자 가이드를 한 번 띄우기 위한 플래그
+            sessionStorage.setItem("showGuideAfterLogin", "1");
             window.location.replace("index.html");
           } else {
             fail((data && data.message) || "카카오 로그인에 실패했습니다.");
