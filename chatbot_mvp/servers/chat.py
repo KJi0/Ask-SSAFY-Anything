@@ -61,6 +61,12 @@ async def integrated_chat(
     answer = ""
     if not query.strip():
         return {"answer": "message is required.", "source": None}
+    if _is_conversation_recall_query(query):
+        return {
+            "answer": _conversation_recall_answer(req),
+            "source": "conversation",
+            "references": [],
+        }
 
     # For debug
     candidates, picked = [], []
@@ -420,6 +426,32 @@ def _last_user_message(req: Optional[ChatReq]) -> str:
             if msg.role == "user":
                 return msg.content
     return req.message or ""
+
+
+def _is_conversation_recall_query(query: str) -> bool:
+    normalized = query.replace(" ", "")
+    recall_words = ("아까", "방금", "이전", "전에", "직전", "최근")
+    asked_words = ("뭐라고물", "무엇을물", "질문", "물어봤")
+    return any(word in normalized for word in recall_words) and any(word in normalized for word in asked_words)
+
+
+def _conversation_recall_answer(req: Optional[ChatReq]) -> str:
+    if not req or not req.history:
+        return "이전 대화 기록을 확인할 수 없습니다."
+
+    previous_user_messages = [
+        msg.content.strip()
+        for msg in req.history[:-1]
+        if msg.role == "user" and msg.content and msg.content.strip()
+    ]
+    if not previous_user_messages:
+        return "이전 사용자 질문을 찾을 수 없습니다."
+
+    last_questions = previous_user_messages[-3:]
+    if len(last_questions) == 1:
+        return f"바로 전에는 이렇게 물어보셨어요.\n\n- {last_questions[0]}"
+    lines = "\n".join(f"- {question}" for question in last_questions)
+    return f"최근에는 이런 질문을 하셨어요.\n\n{lines}"
 
 
 def _to_gemini_history(messages: list[ChatMessage]) -> list[dict]:

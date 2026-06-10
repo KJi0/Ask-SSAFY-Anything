@@ -19,6 +19,7 @@ import com.ssafy.bot.dto.FeedbackRequest;
 import com.ssafy.bot.dto.RagReference;
 import com.ssafy.bot.dto.RagResult;
 import com.ssafy.bot.exception.UnauthorizedException;
+import com.ssafy.bot.service.ConversationContextService;
 import com.ssafy.bot.service.JwtService;
 import com.ssafy.bot.service.RagClientService;
 
@@ -39,7 +40,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
 public class BotController {
@@ -54,6 +54,7 @@ public class BotController {
     private final ChatMessagDao chatMessageDao;
     private final FeedbackDao feedbackDao;
     private final QaReferenceDao qaReferenceDao;
+    private final ConversationContextService conversationContextService;
     private final String geminiModelName;
 
     public BotController(
@@ -63,6 +64,7 @@ public class BotController {
             ChatMessagDao chatMessageDao,
             FeedbackDao feedbackDao,
             QaReferenceDao qaReferenceDao,
+            ConversationContextService conversationContextService,
             @Value("${app.gemini.model:gemini-2.5-flash-lite}") String geminiModelName
     ) {
         this.ragClientService = ragClientService;
@@ -71,6 +73,7 @@ public class BotController {
         this.chatMessageDao = chatMessageDao;
         this.feedbackDao = feedbackDao;
         this.qaReferenceDao = qaReferenceDao;
+        this.conversationContextService = conversationContextService;
         this.geminiModelName = geminiModelName;
     }
 
@@ -85,8 +88,7 @@ public class BotController {
         String userId = currentUserId(request);
         Long sessionId = ensureSession(session, userId);
 
-        List<ChatMessage> history = loadHistory(sessionId);
-        history.add(new ChatMessage("user", question));
+        List<ChatMessage> history = conversationContextService.buildRagHistory(sessionId, question);
 
         chatMessageDao.insert(com.ssafy.bot.domain.ChatMessage.builder()
                 .sessionId(sessionId)
@@ -289,13 +291,4 @@ public class BotController {
         return sessionId;
     }
 
-    private List<ChatMessage> loadHistory(Long sessionId) {
-        return chatMessageDao.findBySessionId(sessionId).stream()
-                .map(m -> new ChatMessage(toRoleString(m.getRole()), m.getContent()))
-                .collect(Collectors.toCollection(java.util.ArrayList::new));
-    }
-
-    private String toRoleString(MessageRole role) {
-        return role == MessageRole.USER ? "user" : "model";
-    }
 }
