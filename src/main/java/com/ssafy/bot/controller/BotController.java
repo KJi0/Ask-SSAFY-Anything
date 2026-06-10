@@ -4,6 +4,7 @@ import com.ssafy.bot.dao.ChatMessagDao;
 import com.ssafy.bot.dao.ChatSessionDao;
 import com.ssafy.bot.dao.FeedbackDao;
 import com.ssafy.bot.dao.QaReferenceDao;
+import com.ssafy.bot.dao.SuggestionDao;
 import com.ssafy.bot.domain.ChatSession;
 import com.ssafy.bot.domain.Feedback;
 import com.ssafy.bot.domain.FeedbackRating;
@@ -11,6 +12,8 @@ import com.ssafy.bot.domain.FeedbackReason;
 import com.ssafy.bot.domain.MessageRole;
 import com.ssafy.bot.domain.QaReference;
 import com.ssafy.bot.domain.ReferenceKind;
+import com.ssafy.bot.domain.Suggestion;
+import com.ssafy.bot.domain.SuggestionCategory;
 import com.ssafy.bot.dto.AskResponse;
 import com.ssafy.bot.dto.ChatMessage;
 import com.ssafy.bot.dto.ChatMessageResponse;
@@ -18,6 +21,7 @@ import com.ssafy.bot.dto.ChatSessionResponse;
 import com.ssafy.bot.dto.FeedbackRequest;
 import com.ssafy.bot.dto.RagReference;
 import com.ssafy.bot.dto.RagResult;
+import com.ssafy.bot.dto.SuggestionRequest;
 import com.ssafy.bot.exception.UnauthorizedException;
 import com.ssafy.bot.service.ConversationContextService;
 import com.ssafy.bot.service.JwtService;
@@ -55,6 +59,7 @@ public class BotController {
     private final FeedbackDao feedbackDao;
     private final QaReferenceDao qaReferenceDao;
     private final ConversationContextService conversationContextService;
+    private final SuggestionDao suggestionDao;
     private final String geminiModelName;
 
     public BotController(
@@ -65,6 +70,7 @@ public class BotController {
             FeedbackDao feedbackDao,
             QaReferenceDao qaReferenceDao,
             ConversationContextService conversationContextService,
+            SuggestionDao suggestionDao,
             @Value("${app.gemini.model:gemini-2.5-flash-lite}") String geminiModelName
     ) {
         this.ragClientService = ragClientService;
@@ -74,6 +80,7 @@ public class BotController {
         this.feedbackDao = feedbackDao;
         this.qaReferenceDao = qaReferenceDao;
         this.conversationContextService = conversationContextService;
+        this.suggestionDao = suggestionDao;
         this.geminiModelName = geminiModelName;
     }
 
@@ -245,6 +252,43 @@ public class BotController {
             return FeedbackReason.valueOf(value);
         } catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "reason 값이 올바르지 않습니다.");
+        }
+    }
+
+    /**
+     * 건의사항 제출하기. 을 suggestion 테이블에 저장.
+     * content 는 필수, category 는 선택(기본 ETC), contact(회신 이메일)는 선택.
+     */
+    @ResponseBody
+    @PostMapping("/api/suggestions")
+    @Transactional
+    public void submitSuggestion(@RequestBody SuggestionRequest req, HttpServletRequest request) {
+        String userId = currentUserId(request);
+
+        if (req.content() == null || req.content().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "content 는 필수입니다.");
+        }
+
+        SuggestionCategory category = parseCategory(req.category());
+        String content = req.content().trim();
+        String contact = (req.contact() != null && !req.contact().isBlank()) ? req.contact().trim() : null;
+
+        suggestionDao.insert(Suggestion.builder()
+                .userId(userId)
+                .category(category)
+                .content(content)
+                .contact(contact)
+                .build());
+    }
+
+    private SuggestionCategory parseCategory(String value) {
+        if (value == null || value.isBlank()) {
+            return SuggestionCategory.ETC;
+        }
+        try {
+            return SuggestionCategory.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "category 값이 올바르지 않습니다.");
         }
     }
 
