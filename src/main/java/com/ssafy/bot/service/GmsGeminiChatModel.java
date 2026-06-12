@@ -38,6 +38,9 @@ public class GmsGeminiChatModel implements ChatModel {
             @Value("${app.gemini.model}") String model
     ) {
         this.model = model;
+        System.out.println("GMS apiKey prefix=" + (apiKey != null && apiKey.length() > 6 ? apiKey.substring(0, 6) : apiKey));
+        System.out.println("GMS baseUrl=" + baseUrl);
+        System.out.println("GMS model=" + model);
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("x-goog-api-key", apiKey)

@@ -4,15 +4,17 @@ let activeSessionId = null;
 let feedbackPending = false;
 
 const FEEDBACK_REASONS = [
-  ["INACCURATE", "정보 부정확"],
-  ["NOT_FOUND", "못 찾음"],
-  ["IRRELEVANT", "엉뚱함"],
+  ["NOT_FOUND", "원하는 정보 못찾음"],
+  ["WRONG_ANSWER", "틀린 답변 신고"],
+  ["UNCLEAR_SOURCE", "출처 불분명"],
+  ["LOW_TRUST", "신뢰도 낮음"],
 ];
 
 const FEEDBACK_REASON_LABEL = {
-  INACCURATE: "정보 부정확",
-  NOT_FOUND: "못 찾음",
-  IRRELEVANT: "엉뚱함",
+  NOT_FOUND: "원하는 정보 못찾음",
+  WRONG_ANSWER: "틀린 답변 신고",
+  UNCLEAR_SOURCE: "출처 불분명",
+  LOW_TRUST: "신뢰도 낮음",
 };
 
 function authHeaders(extraHeaders = {}) {
@@ -39,6 +41,148 @@ function showAuthTab(tab) {
     .classList.toggle("hidden", isLogin);
 }
 
+// 모바일 채팅목록 드롭다운 열기/닫기 (웹에서는 CSS상 토글 버튼이 숨겨져 영향 없음)
+// open 생략 시 토글, true/false 지정 시 강제로 열기/닫기
+function toggleSidebar(open) {
+  const container = document.querySelector(".app-container");
+  if (!container) return;
+  const willOpen =
+    open === undefined ? !container.classList.contains("sidebar-open") : open;
+  container.classList.toggle("sidebar-open", willOpen);
+  const toggle = document.getElementById("sidebar-toggle");
+  if (toggle) toggle.setAttribute("aria-expanded", String(willOpen));
+}
+
+// ===== 라이트/다크 테마 =====
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.classList.toggle("dark", isDark);
+  const btn = document.getElementById("theme-toggle");
+  if (btn) {
+    btn.textContent = isDark ? "☀️" : "🌙";
+    btn.setAttribute("aria-pressed", String(isDark));
+  }
+}
+
+function toggleTheme() {
+  const next = document.documentElement.classList.contains("dark")
+    ? "light"
+    : "dark";
+  try {
+    localStorage.setItem("theme", next);
+  } catch (e) {
+    /* localStorage 사용 불가 시 무시 (이번 세션만 적용) */
+  }
+  applyTheme(next);
+}
+
+// 모바일 주소창 접힘/펼침에 입력창이 화면 밖으로 밀리지 않도록
+// 실제 보이는 높이(innerHeight)를 --app-height 로 반영.
+function setAppHeight() {
+  document.documentElement.style.setProperty(
+    "--app-height",
+    window.innerHeight + "px",
+  );
+}
+
+setAppHeight();
+window.addEventListener("resize", setAppHeight);
+window.addEventListener("orientationchange", setAppHeight);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener("resize", setAppHeight);
+}
+
+// ===== 건의사항 모달 =====
+function openSuggestionModal() {
+  toggleSidebar(false); // 모바일에서 채팅목록 드롭다운이 열려 있으면 닫기
+  const status = document.getElementById("suggestion-status");
+  if (status) {
+    status.className = "modal-status";
+    status.textContent = "";
+  }
+  const modal = document.getElementById("suggestion-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeSuggestionModal() {
+  const modal = document.getElementById("suggestion-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+// 사용자 가이드 모달: 로그인 직후 챗봇 화면 위에 자동 노출 + 📖 버튼으로 다시 열기
+function openGuideModal() {
+  toggleSidebar(false); // 모바일에서 채팅목록 드롭다운이 열려 있으면 닫기
+  const modal = document.getElementById("guide-modal");
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeGuideModal() {
+  const modal = document.getElementById("guide-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+async function handleSuggestionSubmit(e) {
+  e.preventDefault();
+
+  const status = document.getElementById("suggestion-status");
+  const submitBtn = e.target.querySelector(".modal-submit");
+  const formData = new FormData(e.target);
+
+  const content = (formData.get("content") || "").trim();
+  if (!content) {
+    status.className = "modal-status error";
+    status.textContent = "내용을 입력해주세요.";
+    return;
+  }
+
+  const contact = (formData.get("contact") || "").trim();
+  const payload = {
+    category: formData.get("category") || "ETC",
+    content,
+    contact: contact || null,
+  };
+
+  status.className = "modal-status loading";
+  status.textContent = "보내는 중...";
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const response = await fetch("/api/suggestions", {
+      method: "POST",
+      headers: authHeaders({ "Content-Type": "application/json" }),
+      body: JSON.stringify(payload),
+    });
+
+    if (response.status === 401) {
+      closeSuggestionModal();
+      requireLogin();
+      return;
+    }
+
+    if (response.ok) {
+      status.className = "modal-status success";
+      status.textContent = "소중한 의견 감사합니다!";
+      e.target.reset();
+      setTimeout(closeSuggestionModal, 1200);
+    } else {
+      let message = "건의사항을 보내지 못했습니다.";
+      try {
+        const data = await response.json();
+        if (data && data.message) message = data.message;
+      } catch (err) {
+        /* plain text response */
+      }
+      status.className = "modal-status error";
+      status.textContent = message;
+    }
+  } catch (error) {
+    status.className = "modal-status error";
+    status.textContent = "서버에 연결할 수 없습니다.";
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
+}
+
 document.addEventListener("DOMContentLoaded", function () {
   document
     .getElementById("user-input")
@@ -46,12 +190,56 @@ document.addEventListener("DOMContentLoaded", function () {
       if (event.key === "Enter") sendMessage();
     });
 
-  document
-    .getElementById("new-chat-btn")
-    .addEventListener("click", createNewChat);
-  document
-    .getElementById("new-chat-wide-btn")
-    .addEventListener("click", createNewChat);
+  const newChatBtn = document.getElementById("new-chat-btn");
+  if (newChatBtn) newChatBtn.addEventListener("click", createNewChat);
+  const newChatWideBtn = document.getElementById("new-chat-wide-btn");
+  if (newChatWideBtn) newChatWideBtn.addEventListener("click", createNewChat);
+
+  // 모바일: 채팅목록 패널(사이드바) 드롭다운 토글
+  const sidebarToggle = document.getElementById("sidebar-toggle");
+  if (sidebarToggle)
+    sidebarToggle.addEventListener("click", () => toggleSidebar());
+  const sidebarBackdrop = document.getElementById("sidebar-backdrop");
+  if (sidebarBackdrop)
+    sidebarBackdrop.addEventListener("click", () => toggleSidebar(false));
+
+  // 건의사항 모달
+  const suggestionBtn = document.getElementById("suggestion-btn");
+  if (suggestionBtn)
+    suggestionBtn.addEventListener("click", openSuggestionModal);
+  const suggestionClose = document.getElementById("suggestion-close");
+  if (suggestionClose)
+    suggestionClose.addEventListener("click", closeSuggestionModal);
+  const suggestionModal = document.getElementById("suggestion-modal");
+  if (suggestionModal)
+    suggestionModal.addEventListener("click", (event) => {
+      // 카드 바깥(오버레이) 클릭 시 닫기
+      if (event.target === suggestionModal) closeSuggestionModal();
+    });
+  const suggestionForm = document.getElementById("suggestion-form");
+  if (suggestionForm)
+    suggestionForm.addEventListener("submit", handleSuggestionSubmit);
+
+  // 사용자 가이드 모달
+  const guideBtn = document.getElementById("guide-btn");
+  if (guideBtn) guideBtn.addEventListener("click", openGuideModal);
+  const guideClose = document.getElementById("guide-close");
+  if (guideClose) guideClose.addEventListener("click", closeGuideModal);
+  const guideStartBtn = document.getElementById("guide-start-btn");
+  if (guideStartBtn) guideStartBtn.addEventListener("click", closeGuideModal);
+  const guideModal = document.getElementById("guide-modal");
+  if (guideModal)
+    guideModal.addEventListener("click", (event) => {
+      // 카드 바깥(오버레이) 클릭 시 닫기
+      if (event.target === guideModal) closeGuideModal();
+    });
+
+  // 라이트/다크 토글 (현재 테마는 <head> 인라인 스크립트가 이미 적용했고, 버튼 아이콘만 맞춤)
+  const themeToggle = document.getElementById("theme-toggle");
+  if (themeToggle) themeToggle.addEventListener("click", toggleTheme);
+  applyTheme(
+    document.documentElement.classList.contains("dark") ? "dark" : "light",
+  );
 
   document.getElementById("login-form").addEventListener("submit", handleLogin);
   document
@@ -71,6 +259,11 @@ document.addEventListener("DOMContentLoaded", function () {
   updateAuthUI();
 
   if (localStorage.getItem("accessToken")) {
+    // 카카오 로그인 콜백에서 돌아온 직후라면 사용자 가이드를 한 번 띄운다
+    if (sessionStorage.getItem("showGuideAfterLogin") === "1") {
+      sessionStorage.removeItem("showGuideAfterLogin");
+      openGuideModal();
+    }
     loadSessions();
   }
 });
@@ -105,10 +298,64 @@ async function handleLogout() {
 
   document.getElementById("current-session-title").innerText = "새 채팅";
 
+  // 로그인 화면에 남아있는 환영 문구·이전 입력값 정리
+  const loginStatus = document.getElementById("login-status");
+  const signupStatus = document.getElementById("signup-status");
+  if (loginStatus) {
+    loginStatus.className = "";
+    loginStatus.innerText = "";
+  }
+  if (signupStatus) {
+    signupStatus.className = "";
+    signupStatus.innerText = "";
+  }
+  document.getElementById("login-form").reset();
+  document.getElementById("signup-form").reset();
+
   showAuthTab("login");
   updateAuthUI();
   renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
   resetChatWindow("로그아웃되었습니다. 다시 로그인 후 이용해주세요.");
+}
+
+// 로그아웃/탈퇴 후 공통으로 쓰는 로컬 상태·화면 정리
+function clearLocalSession() {
+  localStorage.removeItem("accessToken");
+  localStorage.removeItem("refreshToken");
+  activeSessionId = null;
+  setFeedbackPending(false);
+  document.getElementById("current-session-title").innerText = "새 채팅";
+  document.getElementById("login-form").reset();
+  document.getElementById("signup-form").reset();
+  showAuthTab("login");
+  updateAuthUI();
+  renderSessionEmpty("로그인하면 채팅 목록이 표시됩니다.");
+}
+
+async function handleWithdraw() {
+  const confirmed = window.confirm(
+    "정말 회원탈퇴 하시겠어요?\n\n" +
+      "계정이 비활성화되어 더 이상 로그인할 수 없습니다.\n" +
+      "이 작업은 되돌릴 수 없습니다."
+  );
+  if (!confirmed) return;
+
+  try {
+    const response = await fetch("/api/auth/me", {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+    if (!response.ok) {
+      alert("회원탈퇴에 실패했습니다. 잠시 후 다시 시도해주세요.");
+      return;
+    }
+  } catch (e) {
+    alert("서버에 연결할 수 없습니다.");
+    return;
+  }
+
+  clearLocalSession();
+  resetChatWindow("회원탈퇴가 완료되었습니다. 그동안 이용해 주셔서 감사합니다.");
 }
 
 async function handleLogin(e) {
@@ -140,6 +387,7 @@ async function handleLogin(e) {
       status.innerText = `${data.nickname}님, 환영합니다.`;
       e.target.reset();
       updateAuthUI();
+      openGuideModal();
       await loadSessions();
     } else {
       status.className = "error";
@@ -188,6 +436,7 @@ async function handleSignup(e) {
       status.innerText = `${data.nickname}님, 가입을 환영합니다.`;
       e.target.reset();
       updateAuthUI();
+      openGuideModal();
       await loadSessions();
     } else {
       status.className = "error";
@@ -330,6 +579,7 @@ async function createNewChat() {
     activeSessionId = session.sessionId;
     resetChatWindow("새 채팅입니다. 궁금한 점을 물어보세요.");
     setCurrentSessionTitle("새 채팅");
+    toggleSidebar(false);
     await loadSessions(false);
   } catch (error) {
     addMessage("bot", "서버에 연결할 수 없습니다.");
@@ -365,6 +615,7 @@ async function loadChatSession(sessionId) {
       firstUserMessage ? firstUserMessage.content : "새 채팅",
     );
     markActiveSession(sessionId);
+    toggleSidebar(false);
   } catch (error) {
     addMessage("bot", "서버에 연결할 수 없습니다.");
   }
@@ -714,6 +965,7 @@ function formatDate(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",

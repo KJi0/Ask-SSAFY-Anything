@@ -3,15 +3,19 @@ package com.ssafy.bot.controller;
 import com.ssafy.bot.dao.ChatMessagDao;
 import com.ssafy.bot.dao.ChatSessionDao;
 import com.ssafy.bot.dao.FeedbackDao;
+import com.ssafy.bot.dao.SuggestionDao;
 import com.ssafy.bot.domain.ChatSession;
 import com.ssafy.bot.domain.Feedback;
 import com.ssafy.bot.domain.FeedbackRating;
 import com.ssafy.bot.domain.FeedbackReason;
 import com.ssafy.bot.domain.MessageRole;
+import com.ssafy.bot.domain.Suggestion;
+import com.ssafy.bot.domain.SuggestionCategory;
 import com.ssafy.bot.dto.AskResponse;
 import com.ssafy.bot.dto.ChatMessageResponse;
 import com.ssafy.bot.dto.ChatSessionResponse;
 import com.ssafy.bot.dto.FeedbackRequest;
+import com.ssafy.bot.dto.SuggestionRequest;
 import com.ssafy.bot.exception.UnauthorizedException;
 import com.ssafy.bot.service.BotService;
 import com.ssafy.bot.service.JwtService;
@@ -40,19 +44,22 @@ public class BotController {
     private final ChatSessionDao chatSessionDao;
     private final ChatMessagDao chatMessageDao;
     private final FeedbackDao feedbackDao;
+    private final SuggestionDao suggestionDao;
 
     public BotController(
             BotService botService,
             JwtService jwtService,
             ChatSessionDao chatSessionDao,
             ChatMessagDao chatMessageDao,
-            FeedbackDao feedbackDao
+            FeedbackDao feedbackDao,
+            SuggestionDao suggestionDao
     ) {
         this.botService = botService;
         this.jwtService = jwtService;
         this.chatSessionDao = chatSessionDao;
         this.chatMessageDao = chatMessageDao;
         this.feedbackDao = feedbackDao;
+        this.suggestionDao = suggestionDao;
     }
 
     @GetMapping("/ask")
@@ -132,6 +139,44 @@ public class BotController {
                 .build());
     }
 
+    /**
+     * 건의사항 제출. content는 필수, category는 선택(기본 ETC), contact(회신 이메일)는 선택.
+     */
+    @PostMapping("/api/suggestions")
+    @Transactional
+    public void submitSuggestion(@RequestBody SuggestionRequest req, HttpServletRequest request) {
+        String userId = currentUserId(request);
+
+        if (req.content() == null || req.content().isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "content 는 필수입니다.");
+        }
+
+        SuggestionCategory category = parseCategory(req.category());
+        String content = req.content().trim();
+        String contact = (req.contact() != null && !req.contact().isBlank()) ? req.contact().trim() : null;
+
+        suggestionDao.insert(Suggestion.builder()
+                .userId(userId)
+                .category(category)
+                .content(content)
+                .contact(contact)
+                .build());
+    }
+
+    private SuggestionCategory parseCategory(String value) {
+        if (value == null || value.isBlank()) {
+            return SuggestionCategory.ETC;
+        }
+        try {
+            return SuggestionCategory.valueOf(value);
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "category 값이 올바르지 않습니다.");
+        }
+    }
+
+    /**
+     * /clear: 현재 chat_session 행을 hard delete. chat_messages는 ON DELETE SET NULL로 남는다.
+     */
     @GetMapping(value = "/clear", produces = MediaType.TEXT_PLAIN_VALUE)
     @Transactional
     public String clear(HttpServletRequest request, HttpSession session) {

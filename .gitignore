@@ -47,7 +47,9 @@ out/
 .vscode/
 
 # Eclipse / STS local metadata
-.settings/
+.classpath
+.factorypath
+.project
 
 # Local environment files
 .env.*
