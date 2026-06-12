@@ -17,32 +17,13 @@ def load_env_file(dotenv_path: Path) -> None:
 
 load_env_file(Path(__file__).resolve().parent.parent / ".env")
 
-# ── Gemini ──────────────────────────────────────────────
-GMS_KEY: str = os.getenv("GMS_KEY", "").strip()
-GEMINI_API_KEY: str = (GMS_KEY or os.getenv("GEMINI_API_KEY", "")).strip()
-GEMINI_MODEL: str = os.getenv("GEMINI_MODEL", "gemini-2.5-flash-lite")
-GEMINI_API_BASE_URL: str = os.getenv(
-    "GEMINI_API_BASE_URL",
-    "https://gms.ssafy.io/gmsapi/generativelanguage.googleapis.com/v1beta",
-).rstrip("/")
-GEMINI_MODEL_FALLBACKS: list[str] = [
-    GEMINI_MODEL,
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-2.0-flash",
-    "gemini-1.5-flash",
-    "gemini-1.5-pro",
-    "gemini-1.5-flash-latest",
-]
-
-# ── Google Search ──────────────────────────────────────────────
-GOOGLE_API_KEY: str = os.getenv("GOOGLE_API_KEY", "").strip()
-GOOGLE_CSE_ID: str = os.getenv("GOOGLE_CSE_ID", "").strip()
-SERPER_API_KEY: str = os.getenv("SERPER_API_KEY", "").strip()
+# 삭제: GMS_KEY, GEMINI_API_KEY, GEMINI_MODEL, GEMINI_API_BASE_URL,
+#       GEMINI_MODEL_FALLBACKS, GOOGLE_API_KEY, GOOGLE_CSE_ID, SERPER_API_KEY
+#   → Gemini/웹검색 호출이 모두 Java로 이전되어 Python에서는 불필요.
 
 # ── 경로 ────────────────────────────────────────────────
-BASE_DIR  = Path(__file__).resolve().parent.parent
-DATA_DIR  = BASE_DIR / "data"
+BASE_DIR = Path(__file__).resolve().parent.parent
+DATA_DIR = BASE_DIR / "data"
 CACHE_DIR = DATA_DIR / "_processed"
 QA_CACHE_FILE = CACHE_DIR / "qa_pairs.json"
 CHROMA_DB_PATH = str(BASE_DIR / "chroma_data")
@@ -51,29 +32,29 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
 
 # ── 모델 이름 ────────────────────────────────────────────
-RAG_MODEL_NAME          = "paraphrase-multilingual-MiniLM-L12-v2"
-SEMANTIC_CHUNK_MODEL    = "all-MiniLM-L6-v2"
-QA_BI_ENCODER_MODEL     = "intfloat/multilingual-e5-small"
-QA_CROSS_ENCODER_MODEL  = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
+RAG_MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
+SEMANTIC_CHUNK_MODEL = "all-MiniLM-L6-v2"
+QA_BI_ENCODER_MODEL = "intfloat/multilingual-e5-small"
+QA_CROSS_ENCODER_MODEL = "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1"
 
 # ── 청킹 ────────────────────────────────────────────────
-CHUNK_SIZE    = 500
-OVERLAP       = 150
-ENCODE_BATCH  = 1025
+CHUNK_SIZE = 500
+OVERLAP = 150
+ENCODE_BATCH = 1025
 
 # ── 검색 / Q&A 페어링 ────────────────────────────────────
-SIMILARITY_THRESHOLD  = 0.50
-QUESTION_THRESHOLD    = 0.56
-PAIR_WINDOW           = 10
-QA_PAIR_THRESHOLD     = 0.30
-COALESCE_GAP_SECONDS  = 60
+SIMILARITY_THRESHOLD = 0.50
+QUESTION_THRESHOLD = 0.56
+PAIR_WINDOW = 10
+QA_PAIR_THRESHOLD = 0.30
+COALESCE_GAP_SECONDS = 60
 STRONG_QUESTION_MIN_LEN = 15
 
 # ── 기타 ────────────────────────────────────────────────
 RAG_SKIP_INDEX_ON_STARTUP: bool = (
     os.getenv("RAG_SKIP_INDEX_ON_STARTUP", "").strip().lower() in {"1", "true", "yes", "y"}
 )
-ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf"}
+ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf", ".json"}
 
 # ── 질문 판별용 상수 ─────────────────────────────────────
 QUESTION_TEMPLATES = [
@@ -99,6 +80,7 @@ CHAT_LINE_RE = re.compile(
     r"(?:,\s*(?P<speaker>.*?))?\s*:\s*(?P<content>.*)$"
 )
 
+
 # ── 커맨드 라인 인자로 설정 덮어쓰기 ─────────────────────────
 def _override_config_with_args():
     args = sys.argv[1:]
@@ -107,8 +89,8 @@ def _override_config_with_args():
         arg = args[i]
         if arg.startswith("--"):
             key = arg[2:]
-            if i + 1 < len(args) and not args[i+1].startswith("--"):
-                val_str = args[i+1]
+            if i + 1 < len(args) and not args[i + 1].startswith("--"):
+                val_str = args[i + 1]
                 if key in globals():
                     orig_val = globals()[key]
                     try:
@@ -130,6 +112,5 @@ def _override_config_with_args():
         else:
             i += 1
 
+
 _override_config_with_args()
-if GMS_KEY:
-    GEMINI_API_KEY = GMS_KEY
