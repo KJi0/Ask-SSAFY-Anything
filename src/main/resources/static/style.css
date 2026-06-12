@@ -710,6 +710,45 @@ input:focus {
   border-bottom-left-radius: 4px;
 }
 
+/* 봇 메시지 내부 마크다운 렌더링 요소 간격 정리 */
+.message.bot {
+  white-space: normal;
+}
+.message.bot > :first-child {
+  margin-top: 0;
+}
+.message.bot > :last-child {
+  margin-bottom: 0;
+}
+.message.bot p {
+  margin: 0 0 8px;
+}
+.message.bot h1,
+.message.bot h2,
+.message.bot h3 {
+  margin: 10px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.message.bot ul,
+.message.bot ol {
+  margin: 4px 0 8px;
+  padding-left: 20px;
+}
+.message.bot li {
+  margin: 2px 0;
+}
+.message.bot code {
+  background: rgba(16, 24, 32, 0.08);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 0.92em;
+}
+.message.bot a {
+  color: #0b6fb8;
+  text-decoration: underline;
+}
+
 .message.loading {
   display: flex;
   gap: 4px;
@@ -1286,6 +1325,12 @@ html.dark body {
 .dark .bot {
   background: #26323d;
   color: #e6edf2;
+}
+.dark .message.bot code {
+  background: rgba(255, 255, 255, 0.12);
+}
+.dark .message.bot a {
+  color: #5cb8f0;
 }
 
 .dark .feedback {
