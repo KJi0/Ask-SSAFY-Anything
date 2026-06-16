@@ -1,6 +1,7 @@
 """
 텍스트 파싱, 청킹, Q&A 페어 추출을 담당합니다.
 """
+import json
 import hashlib
 import io
 import logging
@@ -266,7 +267,54 @@ def build_doc_records(text: str, source_name: str) -> list[dict]:
     return records
 
 
+QA_PATTERN = re.compile(r"\[Q\]\s*(.+?)\s*\[A\]\s*(.+)", re.DOTALL)
+
+
+def build_records_from_curated_json(file_path: Path) -> list[dict]:
+    """
+    사람이 직접 정제한 curated JSON을 record 리스트로 변환한다.
+    형식: [{"id": "...", "metadata": {...}, "document": "..."}]
+    type=="QnA"인 항목은 "[Q] ... [A] ..." 패턴을 question/answer로 분리하고,
+    나머지는 doc kind로 처리해 document 전체를 question 필드에 담는다
+    (retriever.format_context, BotService.formatCandidate의 기존 컨벤션과 동일).
+    """
+    source_name = file_path.relative_to(DATA_DIR).as_posix()
+    items = json.loads(file_path.read_text(encoding="utf-8"))
+
+    records = []
+    for item in items:
+        meta = item.get("metadata", {})
+        document = item["document"]
+        is_qa = meta.get("type") == "QnA"
+
+        record = {
+            "id": item["id"],
+            "kind": "qa" if is_qa else "doc",
+            "text": document,
+            "source": meta.get("source", source_name),
+        }
+
+        if is_qa:
+            m = QA_PATTERN.match(document)
+            if m:
+                record["question"] = m.group(1).strip()
+                record["answer"] = m.group(2).strip()
+            else:
+                log.warning("[Q]/[A] 패턴을 찾지 못함 (id=%s) — 전체 텍스트를 question으로 사용", item["id"])
+                record["question"] = document
+                record["answer"] = ""
+        else:
+            record["question"] = document
+
+        records.append(record)
+
+    return records
+
+
 def build_records_from_file(file_path: Path) -> list[dict]:
+    if file_path.suffix.lower() == ".json":
+        return build_records_from_curated_json(file_path)
+
     text = extract_text(file_path=file_path)
     if not text.strip():
         return []

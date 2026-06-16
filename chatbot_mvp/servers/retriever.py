@@ -35,6 +35,15 @@ def fetch_candidates(query: str, n_results: int = 5) -> list[dict]:
 
     candidates = []
     for doc, meta, dist in zip(docs, metas, dists):
+        # [수정 3] 핵심 원인 해결: meta 또는 dist가 None일 경우를 안전하게 방어합니다.
+        # safe_meta = meta if meta is not None else {}
+        # safe_dist = dist if dist is not None else 1.0
+        # float 변환 중 에러 발생 방지
+        # try:
+        #     pair_score = float(safe_meta.get("pair_score", 0.0))
+        # except (ValueError, TypeError):
+        #     pair_score = 0.0
+       #
         candidates.append({
             "similarity":       1.0 - float(dist),
             "kind":             meta.get("kind", "doc"),
