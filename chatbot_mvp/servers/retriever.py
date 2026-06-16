@@ -54,13 +54,11 @@ def fetch_candidates(query: str, n_results: int = 5) -> list[dict]:
 
 
 def pick_relevant(candidates: list[dict], n: int) -> list[dict]:
-    """Q&A 레코드를 우선 선별하고, 없으면 임계값 이상의 doc 레코드를 반환합니다."""
-    qa_hits  = [c for c in candidates if c["kind"] == "qa"  and c["similarity"] >= SIMILARITY_THRESHOLD]
-    if qa_hits:
-        return qa_hits[:n]
-    doc_hits = [c for c in candidates if c["similarity"] >= SIMILARITY_THRESHOLD]
-    if doc_hits:
-        return doc_hits[:n]
+    """임계값 이상의 레코드를 출처의 종류에 구분 없이 유사도 순으로 선별합니다.
+    """
+    hits = [c for c in candidates if c["similarity"] >= SIMILARITY_THRESHOLD]
+    if hits:
+        return hits[:n]
     return candidates[:n]
 
 
