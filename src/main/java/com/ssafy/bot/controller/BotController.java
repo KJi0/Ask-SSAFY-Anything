@@ -33,6 +33,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -204,6 +205,32 @@ public class BotController {
     }
 
     /**
+     * 채팅방 목록 중 특정 채팅방을 소프트 삭제. 본인 소유 세션만 가능하며,
+     * deleted_at 이 채워져 이후 목록/조회에서 제외(사용자에게 숨김)된다. 메시지는 보존된다.
+     */
+    @ResponseBody
+    @DeleteMapping("/api/chat/sessions/{sessionId}")
+    @Transactional
+    public void deleteSession(
+            @PathVariable Long sessionId,
+            HttpServletRequest request,
+            HttpSession httpSession
+    ) {
+        String userId = currentUserId(request);
+        ChatSession chatSession = chatSessionDao.findById(sessionId)
+                .filter(s -> userId.equals(s.getUserId()))
+                .orElseThrow(UnauthorizedException::new);
+
+        chatSessionDao.softDelete(chatSession.getSessionId());
+
+        // 현재 HTTP 세션이 방금 삭제한 채팅방을 가리키고 있다면 끊어준다.
+        Object stored = httpSession.getAttribute(SESSION_ID_ATTR);
+        if (stored instanceof Long current && current.equals(chatSession.getSessionId())) {
+            httpSession.removeAttribute(SESSION_ID_ATTR);
+        }
+    }
+
+    /**
      * 봇 답변(MODEL 메시지)에 대한 피드백 제출. 메시지당 1개(upsert).
      * 본인 소유의 봇 메시지에만 가능.
      */
@@ -293,7 +320,8 @@ public class BotController {
     }
 
     /**
-     * /clear: 현재 chat_session 행을 hard delete. chat_messages 는 ON DELETE SET NULL 로 남는다.
+     * /clear: 현재 보고 있는 chat_session 을 소프트 삭제(사용자에게 숨김)하고 새 채팅을 시작한다.
+     * chat_messages 는 보존된다.
      */
     @ResponseBody
     @GetMapping(value = "/clear", produces = MediaType.TEXT_PLAIN_VALUE)
@@ -304,7 +332,7 @@ public class BotController {
         if (stored instanceof Long sessionId) {
             chatSessionDao.findById(sessionId)
                     .filter(s -> userId.equals(s.getUserId()))
-                    .ifPresent(s -> chatSessionDao.deleteById(s.getSessionId()));
+                    .ifPresent(s -> chatSessionDao.softDelete(s.getSessionId()));
         }
         session.invalidate();
         return "New chat started.";

@@ -19,7 +19,8 @@ public interface ChatSessionDao {
     int touch(@Param("sessionId") Long sessionId);
 
     /**
-     * /clear: hard delete. ON DELETE SET NULL 로 chat_messages.session_id 는 자동 NULL 처리.
+     * 특정 채팅방을 소프트 삭제. deleted_at 을 채워 목록/조회에서 제외(사용자에게 숨김).
+     * chat_messages 는 그대로 보존된다.
      */
-    int deleteById(@Param("sessionId") Long sessionId);
+    int softDelete(@Param("sessionId") Long sessionId);
 }
