@@ -62,8 +62,9 @@ public class BotController {
         this.suggestionDao = suggestionDao;
     }
 
+    // @Transactional 제거: 느린 RAG+LLM 파이프라인을 트랜잭션 밖에서 실행해 DB 커넥션을
+    // 오래 점유하지 않도록 한다. DB 쓰기 원자성은 BotService 내부의 짧은 트랜잭션이 보장한다.
     @GetMapping("/ask")
-    @Transactional
     public AskResponse ask(
             @RequestParam String question,
             HttpServletRequest request,
