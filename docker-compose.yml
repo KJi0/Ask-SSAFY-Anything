@@ -27,7 +27,10 @@ services:
     environment:
       GMS_KEY: ${GMS_KEY}
       GEMINI_MODEL: ${GEMINI_MODEL}
-      RAG_SKIP_INDEX_ON_STARTUP: "true"
+      # 인덱스를 로드해야 models.collection이 열리고 retrieve가 결과를 반환한다.
+      RAG_SKIP_INDEX_ON_STARTUP: "false"
+      # 워커마다 임베딩 모델 4개가 메모리에 복제되므로 소형 인스턴스에서는 1로 고정 (OOM 방지).
+      RAG_WORKERS: "1"
     volumes:
       - ./chatbot_mvp/data:/app/chatbot_mvp/data
       - ./chatbot_mvp/chroma_data:/app/chatbot_mvp/chroma_data
