@@ -54,6 +54,11 @@ STRONG_QUESTION_MIN_LEN = 15
 RAG_SKIP_INDEX_ON_STARTUP: bool = (
     os.getenv("RAG_SKIP_INDEX_ON_STARTUP", "").strip().lower() in {"1", "true", "yes", "y"}
 )
+
+# uvicorn 워커 프로세스 수 (다중화로 CPU 동시성 확보).
+# 주의: 워커마다 임베딩/크로스인코더 모델과 Chroma 핸들이 각각 메모리에 복제된다.
+#       GPU 사용 시 워커 수만큼 VRAM을 점유하므로 OOM 위험 → 환경에 맞게 조절할 것.
+RAG_WORKERS: int = max(1, int(os.getenv("RAG_WORKERS", "2")))
 ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf", ".json"}
 
 # ── 질문 판별용 상수 ─────────────────────────────────────

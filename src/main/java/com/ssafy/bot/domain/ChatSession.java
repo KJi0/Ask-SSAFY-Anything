@@ -18,4 +18,5 @@ public class ChatSession {
     private String title;
     private Instant createdAt;
     private Instant updatedAt;
+    private Instant deletedAt;
 }

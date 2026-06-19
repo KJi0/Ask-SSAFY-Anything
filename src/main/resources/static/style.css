@@ -331,6 +331,9 @@ h1 {
 }
 
 .session-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   width: 100%;
   padding: 10px 12px;
   border: 1px solid #dbeaf3;
@@ -338,6 +341,35 @@ h1 {
   background: #ffffff;
   color: #273844;
   text-align: left;
+}
+
+.session-item-main {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.session-item-delete {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #9aa7b1;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.session-item-delete:hover {
+  background: #ffe5e5;
+  color: #d6455d;
 }
 
 .session-item.active {
@@ -1272,6 +1304,15 @@ html.dark body {
 .dark .session-item.active {
   border-color: #3fa3c4;
   background: #1c3640;
+}
+
+.dark .session-item-delete {
+  color: #7a8b96;
+}
+
+.dark .session-item-delete:hover {
+  background: #4a2230;
+  color: #ff8497;
 }
 
 .dark .session-item-time,

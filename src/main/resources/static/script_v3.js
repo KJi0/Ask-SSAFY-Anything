@@ -534,18 +534,72 @@ function renderSessions(sessions) {
   }
 
   sessions.forEach((session) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className =
+    const item = document.createElement("div");
+    item.className =
       "session-item" + (session.sessionId === activeSessionId ? " active" : "");
-    button.dataset.sessionId = session.sessionId;
-    button.innerHTML = `
+    item.dataset.sessionId = session.sessionId;
+
+    const main = document.createElement("button");
+    main.type = "button";
+    main.className = "session-item-main";
+    main.innerHTML = `
             <span class="session-item-title">${formatSessionTitle(session)}</span>
             <span class="session-item-time">${formatDate(session.updatedAt || session.createdAt)}</span>
         `;
-    button.addEventListener("click", () => loadChatSession(session.sessionId));
-    list.appendChild(button);
+    main.addEventListener("click", () => loadChatSession(session.sessionId));
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "session-item-delete";
+    deleteBtn.title = "채팅방 삭제";
+    deleteBtn.setAttribute("aria-label", "채팅방 삭제");
+    deleteBtn.innerHTML = "&times;";
+    deleteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      deleteSession(session.sessionId);
+    });
+
+    item.appendChild(main);
+    item.appendChild(deleteBtn);
+    list.appendChild(item);
   });
+}
+
+async function deleteSession(sessionId) {
+  if (!localStorage.getItem("accessToken")) {
+    requireLogin();
+    return;
+  }
+  if (!window.confirm("이 채팅방을 삭제할까요?\n\n삭제하면 목록에서 사라집니다.")) {
+    return;
+  }
+
+  try {
+    const response = await fetch(`/api/chat/sessions/${sessionId}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
+
+    if (response.status === 401) {
+      requireLogin();
+      return;
+    }
+
+    if (!response.ok) {
+      alert("채팅방을 삭제하지 못했습니다.");
+      return;
+    }
+
+    // 현재 보고 있던 채팅방을 삭제했다면 화면을 새 채팅 상태로 정리한다.
+    if (Number(sessionId) === Number(activeSessionId)) {
+      activeSessionId = null;
+      resetChatWindow("새 채팅을 시작해보세요.");
+      setCurrentSessionTitle("새 채팅");
+    }
+    await loadSessions(false);
+  } catch (error) {
+    alert("서버에 연결할 수 없습니다.");
+  }
 }
 
 function renderSessionEmpty(message) {
