@@ -182,13 +182,23 @@ public class BotService {
                     """.formatted(webCtx, question);
 
             LlmResult result = callLlmJson(prompt, question, sessionId);
-            return new AnswerResult(result.answer(), "Web Search", List.of());
+            if (result.relevant()) {
+                return new AnswerResult(result.answer(), "Web Search", List.of());
+            }
         }
 
         // 4단계: LLM 직접 답변 (최종 fallback)
-        String prompt = "다음 질문에 한국어로 답변하세요: %s".formatted(question);
-        LlmResult result = callLlmJson(prompt, question, sessionId);
-        return new AnswerResult(result.answer(), "Gemini", List.of());
+        // 참고 자료가 없으므로 relevance 게이트(callLlmJson)를 쓰지 않는다.
+        // 게이트를 쓰면 LLM이 "참고 자료 없음 → relevant:false, answer:''"로 빈 답변을 낼 수 있다.
+        String answer = chatClient.prompt()
+                .system("당신은 SSAFY Q&A 챗봇입니다. 참고 자료가 없어도 일반 지식을 활용해 한국어로 친절하게 답변하세요.")
+                .user(question)
+                .advisors(MessageChatMemoryAdvisor.builder(dbChatMemory)
+                        .conversationId(String.valueOf(sessionId))
+                        .build())
+                .call()
+                .content();
+        return new AnswerResult(answer, "Gemini", List.of());
     }
 
     /**
