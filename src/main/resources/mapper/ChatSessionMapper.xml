@@ -9,6 +9,7 @@
         <result property="title"     column="title"/>
         <result property="createdAt" column="created_at"/>
         <result property="updatedAt" column="updated_at"/>
+        <result property="deletedAt" column="deleted_at"/>
     </resultMap>
 
     <insert id="insert" parameterType="ChatSession" useGeneratedKeys="true" keyProperty="sessionId">
@@ -21,9 +22,10 @@
     </insert>
 
     <select id="findById" resultMap="ChatSessionResult">
-        SELECT session_id, user_id, created_at, updated_at
+        SELECT session_id, user_id, created_at, updated_at, deleted_at
         FROM chat_session
         WHERE session_id = #{sessionId}
+          AND deleted_at IS NULL
     </select>
 
     <select id="findByUserId" resultMap="ChatSessionResult">
@@ -36,6 +38,7 @@
                  LIMIT 1) AS title
         FROM chat_session s
         WHERE s.user_id = #{userId}
+          AND s.deleted_at IS NULL
         ORDER BY s.updated_at DESC
     </select>
 
@@ -45,10 +48,12 @@
         WHERE session_id = #{sessionId}
     </update>
 
-    <!-- /clear: chat_messages.session_id 는 ON DELETE SET NULL 로 자동 NULL 처리됨 -->
-    <delete id="deleteById">
-        DELETE FROM chat_session
+    <!-- 소프트 삭제: deleted_at 을 채워 사용자에게서 숨긴다. chat_messages 는 보존됨. -->
+    <update id="softDelete">
+        UPDATE chat_session
+        SET deleted_at = CURRENT_TIMESTAMP(6)
         WHERE session_id = #{sessionId}
-    </delete>
+          AND deleted_at IS NULL
+    </update>
 
 </mapper>

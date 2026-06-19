@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 import models
-from config import RAG_SKIP_INDEX_ON_STARTUP
+from config import RAG_SKIP_INDEX_ON_STARTUP, RAG_WORKERS
 from indexer import load_index
 from models import init_models
 from chat import router
@@ -52,4 +52,6 @@ app.include_router(router)
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    # 워커 다중화를 쓰려면 app 객체가 아닌 import 문자열("main:app")을 넘겨야 한다.
+    # 각 워커는 lifespan에서 모델을 독립적으로 로드하므로 메모리가 워커 수만큼 늘어난다.
+    uvicorn.run("main:app", host="0.0.0.0", port=8000, workers=RAG_WORKERS)
