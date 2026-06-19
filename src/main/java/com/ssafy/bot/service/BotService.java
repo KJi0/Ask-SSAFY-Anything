@@ -15,6 +15,8 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -45,6 +47,7 @@ public class BotService {
     private final QaReferenceDao qaReferenceDao;
     private final ChatSessionDao chatSessionDao;
     private final ObjectMapper objectMapper;
+    private final TransactionTemplate transactionTemplate;
 
     @Value("${app.gemini.model:gemini-2.5-flash-lite}")
     private String modelName;
@@ -64,7 +67,8 @@ public class BotService {
             ChatMessagDao chatMessageDao,
             QaReferenceDao qaReferenceDao,
             ChatSessionDao chatSessionDao,
-            ObjectMapper objectMapper
+            ObjectMapper objectMapper,
+            PlatformTransactionManager transactionManager
     ) {
         this.chatClient = chatClient;
         this.dbChatMemory = dbChatMemory;
@@ -75,6 +79,7 @@ public class BotService {
         this.qaReferenceDao = qaReferenceDao;
         this.chatSessionDao = chatSessionDao;
         this.objectMapper = objectMapper;
+        this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
     // ── 내부 타입 ────────────────────────────────────────────────────────────
@@ -88,14 +93,22 @@ public class BotService {
 
     /**
      * 질문에 대한 전체 RAG+LLM 파이프라인을 실행하고 메시지를 DB에 저장한다.
-     * 호출 측(@Transactional BotController.ask)이 트랜잭션을 관리한다.
+     *
+     * 느린 RAG+LLM 파이프라인(resolveAnswer)이 DB 커넥션을 점유하지 않도록,
+     * DB 쓰기만 짧은 트랜잭션 2개로 분리하고 그 사이에서 파이프라인을 실행한다.
+     *   - 트랜잭션 1: 유저 메시지 저장
+     *   - (트랜잭션 밖) RAG+LLM 파이프라인 실행
+     *   - 트랜잭션 2: 봇 메시지 + references + 세션 touch (원자적)
      */
     public AskResponse ask(String question, Long sessionId, String userId) {
-        chatMessageDao.insert(ChatMessage.builder()
-                .sessionId(sessionId).userId(userId)
-                .role(MessageRole.USER).content(question)
-                .build());
+        // 트랜잭션 1: 유저 메시지 저장
+        transactionTemplate.executeWithoutResult(status ->
+                chatMessageDao.insert(ChatMessage.builder()
+                        .sessionId(sessionId).userId(userId)
+                        .role(MessageRole.USER).content(question)
+                        .build()));
 
+        // 트랜잭션 밖: 느린 RAG+LLM 파이프라인 (DB 커넥션 미점유)
         AnswerResult result = resolveAnswer(question, sessionId);
         log.info("[RAG] source={}", result.source());
 
@@ -105,10 +118,13 @@ public class BotService {
                 .modelName(modelName)
                 .similarityScore(topSimilarity(result.references()))
                 .build();
-        chatMessageDao.insert(botMessage);
 
-        saveReferences(botMessage.getMessageId(), result.references());
-        chatSessionDao.touch(sessionId);
+        // 트랜잭션 2: 봇 메시지 + references + touch (한 트랜잭션으로 원자적 저장)
+        transactionTemplate.executeWithoutResult(status -> {
+            chatMessageDao.insert(botMessage);
+            saveReferences(botMessage.getMessageId(), result.references());
+            chatSessionDao.touch(sessionId);
+        });
 
         return new AskResponse(botMessage.getMessageId(), result.answer(), result.source());
     }
