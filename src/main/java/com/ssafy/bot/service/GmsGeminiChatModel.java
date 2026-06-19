@@ -11,9 +11,12 @@ import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,15 +38,25 @@ public class GmsGeminiChatModel implements ChatModel {
     public GmsGeminiChatModel(
             @Value("${app.gemini.api-key}") String apiKey,
             @Value("${app.gemini.base-url}") String baseUrl,
-            @Value("${app.gemini.model}") String model
+            @Value("${app.gemini.model}") String model,
+            @Value("${app.gemini.connect-timeout-ms:5000}") long connectTimeoutMs,
+            @Value("${app.gemini.read-timeout-ms:60000}") long readTimeoutMs
     ) {
         this.model = model;
         System.out.println("GMS apiKey prefix=" + (apiKey != null && apiKey.length() > 6 ? apiKey.substring(0, 6) : apiKey));
         System.out.println("GMS baseUrl=" + baseUrl);
         System.out.println("GMS model=" + model);
+
+        HttpClient httpClient = HttpClient.newBuilder()
+                .connectTimeout(Duration.ofMillis(connectTimeoutMs))
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(Duration.ofMillis(readTimeoutMs));
+
         this.restClient = RestClient.builder()
                 .baseUrl(baseUrl)
                 .defaultHeader("x-goog-api-key", apiKey)
+                .requestFactory(requestFactory)
                 .build();
     }
 
