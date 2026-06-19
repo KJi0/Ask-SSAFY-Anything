@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Request, HTTPException
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 from retriever import fetch_candidates, pick_relevant
 
@@ -14,27 +14,12 @@ class RetrieveReq(BaseModel):
 
 
 @router.post("/retrieve")
-async def retrieve(request: Request):
-    # 1. 스프링에서 보낸 원본 데이터
-    raw_body = await request.body()
-    log.info(f"Raw body: {raw_body.decode('utf-8')}")
-
-    # 바디가 아예 비어있는 경우
-    if not raw_body:
-        log.error("요청 바디가 없습니다. (Java 측 확인 필요)")
-        raise HTTPException(status_code=400, detail="요청 바디가 없습니다.")
-
-    # 2. JSON 파싱 및 Pydantic 객체로 변환
-    try:
-        body_json = await request.json()
-        req = RetrieveReq(**body_json)
-    except Exception as e:
-        log.error("JSON 파싱 에러 또는 파라미터 누락", exc_info=True)
-        raise HTTPException(status_code=422, detail="JSON 형식이 잘못되었습니다.")
-
+def retrieve(req: RetrieveReq):
+    # 동기(def) 핸들러: FastAPI가 이 함수를 스레드풀에서 실행하므로
+    # 무거운 임베딩/벡터검색(fetch_candidates)이 이벤트 루프를 막지 않는다.
+    # 빈 바디(422)·JSON 형식 오류(422) 검증은 FastAPI/Pydantic이 자동 처리한다.
     log.info(f"매핑 결과 : query='{req.query}', n_results={req.n_results}")
 
-    # 3. 기존 검색 로직
     try:
         candidates = fetch_candidates(req.query, req.n_results)
         picked = pick_relevant(candidates, req.n_results)
