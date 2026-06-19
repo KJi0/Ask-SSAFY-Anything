@@ -34,6 +34,8 @@ services:
       RAG_SKIP_INDEX_ON_STARTUP: "false"
       # 워커마다 임베딩 모델 4개가 메모리에 복제되므로 소형 인스턴스에서는 1로 고정 (OOM 방지).
       RAG_WORKERS: "1"
+      # 색인 제외 화자(쉼표 구분). .env 의 EXCLUDED_SPEAKERS 값으로 주입.
+      EXCLUDED_SPEAKERS: ${EXCLUDED_SPEAKERS:-}
     volumes:
       - ./chatbot_mvp/data:/app/chatbot_mvp/data
       - ./chatbot_mvp/chroma_data:/app/chatbot_mvp/chroma_data

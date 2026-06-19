@@ -61,6 +61,17 @@ RAG_SKIP_INDEX_ON_STARTUP: bool = (
 RAG_WORKERS: int = max(1, int(os.getenv("RAG_WORKERS", "2")))
 ALLOWED_EXTENSIONS = {".txt", ".md", ".pdf", ".json"}
 
+# ── 색인 제외 화자 ───────────────────────────────────────
+# 여기 이름이 포함된 화자의 카카오 채팅 메시지는 질문·답변 어느 쪽으로도
+# 색인되지 않는다(완전 제외). 쉼표로 여러 명 지정.
+#   예) EXCLUDED_SPEAKERS="홍길동,김싸피"
+# 환경변수 또는 --EXCLUDED_SPEAKERS "홍길동,김싸피" 인자로 덮어쓸 수 있다.
+# 주의: data.json 같은 정제(익명화)된 curated JSON에는 화자 정보가 없어
+#       이 필터가 적용되지 않는다. 원본 .txt 채팅 파싱 경로에만 동작한다.
+EXCLUDED_SPEAKERS: set[str] = {
+    s.strip() for s in os.getenv("EXCLUDED_SPEAKERS", "").split(",") if s.strip()
+}
+
 # ── 질문 판별용 상수 ─────────────────────────────────────
 QUESTION_TEMPLATES = [
     "이건 어떻게 해야 하나요?",
@@ -105,6 +116,8 @@ def _override_config_with_args():
                             globals()[key] = int(val_str)
                         elif isinstance(orig_val, float):
                             globals()[key] = float(val_str)
+                        elif isinstance(orig_val, set):
+                            globals()[key] = {s.strip() for s in val_str.split(",") if s.strip()}
                         elif isinstance(orig_val, str):
                             globals()[key] = str(val_str)
                     except ValueError:
