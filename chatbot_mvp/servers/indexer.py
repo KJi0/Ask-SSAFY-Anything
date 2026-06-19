@@ -145,6 +145,8 @@ def _open_or_create_collection(reset: bool = False):
 def _index_file(fp: Path) -> list[dict]:
     source = fp.relative_to(DATA_DIR).as_posix()
     try:
+        # 청킹/Q&A 페어링 모델은 색인 시에만 필요 → 여기서 lazy 로드.
+        models.ensure_index_models()
         records = build_records_from_file(fp)
         if records:
             log.info("[색인] '%s' → %d개 레코드", source, len(records))
