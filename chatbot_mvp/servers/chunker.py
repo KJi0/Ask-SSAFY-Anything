@@ -16,7 +16,7 @@ import pypdf
 import models
 from config import (
     CACHE_DIR, CHAT_LINE_RE, CHUNK_SIZE, COALESCE_GAP_SECONDS,
-    DATA_DIR, ENCODE_BATCH, OVERLAP, PAIR_WINDOW, QA_PAIR_THRESHOLD,
+    DATA_DIR, ENCODE_BATCH, EXCLUDED_SPEAKERS, OVERLAP, PAIR_WINDOW, QA_PAIR_THRESHOLD,
     QUESTION_KEYWORDS, QUESTION_THRESHOLD, STRONG_QUESTION_MIN_LEN,
     SYSTEM_NOTICE_RE,
 )
@@ -112,6 +112,11 @@ def _is_system_message(msg: dict) -> bool:
     return speaker.upper() == "SYSTEM" or speaker == "방장봇" or bool(SYSTEM_NOTICE_RE.search(content))
 
 
+def _is_excluded_speaker(msg: dict) -> bool:
+    """config.EXCLUDED_SPEAKERS 에 포함된 화자면 True (색인에서 완전 제외)."""
+    return (msg.get("speaker") or "").strip() in EXCLUDED_SPEAKERS
+
+
 def parse_chat_messages(text: str, source_name: str) -> list[dict]:
     messages, current = [], None
     for raw in text.splitlines():
@@ -140,7 +145,9 @@ def coalesce_messages(messages: list[dict],
                       max_gap: int = COALESCE_GAP_SECONDS) -> list[dict]:
     cleaned = [
         dict(m) for m in messages
-        if not _is_system_message(m) and (m.get("content") or "").strip()
+        if not _is_system_message(m)
+        and not _is_excluded_speaker(m)
+        and (m.get("content") or "").strip()
     ]
     if not cleaned:
         return []
