@@ -5,6 +5,8 @@ services:
     ports:
       - "127.0.0.1:8080:8080"
     environment:
+      # 2GB 인스턴스에서 JVM이 RAM을 과점해 RAG를 압박하지 않도록 힙 상한 제한.
+      JAVA_TOOL_OPTIONS: "-XX:MaxRAMPercentage=40.0"
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
