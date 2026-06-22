@@ -72,7 +72,10 @@ public class BotController {
     ) {
         String userId = currentUserId(request);
         Long sessionId = ensureSession(session, userId);
-        return botService.ask(question, sessionId, userId);
+        
+        String modifiedQuestion = "SSAFY " + question;
+        
+        return botService.ask(modifiedQuestion, sessionId, userId);
     }
 
     @GetMapping("/api/chat/sessions")
