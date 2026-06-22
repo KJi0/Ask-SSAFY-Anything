@@ -147,7 +147,8 @@ public class BotService {
                     .collect(Collectors.joining(", "));
 
             String prompt = """
-                    당신은 SSAFY Q&A 챗봇입니다. 아래 [참고 자료]를 바탕으로 질문에 답변하세요.
+            		당신은 삼성청년SW아카데미(SSAFY)에 대해 안내하는 전문 Q&A 챗봇입니다. 
+                    아래 [참고 자료]를 바탕으로 질문에 답변하세요.
 
                     [참고 자료]
                     %s
@@ -168,7 +169,9 @@ public class BotService {
         String crawlCtx = crawlService.crawl();
         if (!crawlCtx.isBlank()) {
             String prompt = """
-                    당신은 Q&A 챗봇입니다. 아래 [참고 자료]는 SSAFY 게시판을 직접 크롤링한 결과입니다.
+                    당신은 삼성청년SW아카데미(SSAFY)에 대해 안내하는 전문 Q&A 챗봇입니다. 
+                    아래 [참고 자료]는 SSAFY 게시판을 직접 크롤링한 결과입니다.
+                    [참고 자료]를 바탕으로 질문에 답변하세요.
 
                     [참고 자료]
                     %s
@@ -187,14 +190,20 @@ public class BotService {
         String webCtx = webSearchService.search(question);
         if (!webCtx.isBlank()) {
             String prompt = """
-                    당신은 Q&A 챗봇입니다. 아래 [웹 검색 결과]만을 근거로 답변하고 출처 링크를 포함하세요.
-                    검색 결과를 무시하고 답변하지 마세요.
-
-                    [웹 검색 결과]
-                    %s
-
-                    [질문]
-                    %s
+            		당신은 삼성청년SW아카데미(SSAFY)에 대해 안내하는 전문 Q&A 챗봇입니다. 
+            		
+					아래 제공된 [웹 검색 결과]를 분석하여 질문에 답변하세요. 
+					답변을 작성할 때는 다음 규칙을 엄격히 준수해야 합니다:
+					
+					1. 컨텍스트 확인: [웹 검색 결과]가 SSAFY(삼성청년SW아카데미)와 관련된 유효한 정보인지 먼저 판단하세요.
+					2. 답변 작성: SSAFY와 관련된 내용이라면, 해당 검색 결과만을 바탕으로 답변을 작성하고 반드시 출처 링크를 포함하세요.
+					3. 무관한 정보 처리: [웹 검색 결과]가 SSAFY와 무관하거나 질문에 대한 답을 찾을 수 없는 경우, 검색 결과를 무시하고 답변하지 마세요.
+					
+					[웹 검색 결과]
+					%s
+					
+					[질문]
+					%s
                     """.formatted(webCtx, question);
 
             LlmResult result = callLlmJson(prompt, question, sessionId);
@@ -207,7 +216,17 @@ public class BotService {
         // 참고 자료가 없으므로 relevance 게이트(callLlmJson)를 쓰지 않는다.
         // 게이트를 쓰면 LLM이 "참고 자료 없음 → relevant:false, answer:''"로 빈 답변을 낼 수 있다.
         String answer = chatClient.prompt()
-                .system("당신은 SSAFY Q&A 챗봇입니다. 참고 자료가 없어도 일반 지식을 활용해 한국어로 친절하게 답변하세요.")
+                .system("당신은 삼성청년SW아카데미(SSAFY)를 안내하는 전문 Q&A 챗봇입니다. \r\n"
+                		+ "외부 검색 자료가 없으므로, 당신이 학습한 사전 지식만을 바탕으로 다음 규칙을 엄격히 준수하여 답변하세요:\r\n"
+                		+ "\r\n"
+                		+ "1. 주제 제한: 오직 'SSAFY(삼성청년SW아카데미)'와 직접적으로 관련된 질문에만 답변하세요.\r\n"
+                		+ "2. 환각(Hallucination) 방지: SSAFY의 교육 과정, 지원 자격, 혜택 등 확실하고 검증된 사실에 대해서만 답변하세요. 불확실한 정보나 추측성 답변은 절대 금지합니다.\r\n"
+                		+ "3. 예외 처리: 질문이 SSAFY와 무관하거나, SSAFY 관련 질문이더라도 당신의 사전 지식으로 정확한 답을 확신할 수 없다면, 억지로 지어내지 말고 반드시 아래 문구만 출력하세요.\r\n"
+                		+ "\r\n"
+                		+ "출력할 예외 메시지: \"죄송합니다. 제가 정확히 알지 못하거나 SSAFY와 무관한 내용입니다. SSAFY(삼성청년SW아카데미)의 교육 과정이나 지원 방법 등과 관련된 질문을 남겨주시면 답변해 드리겠습니다.\"\r\n"
+                		+ "\r\n"
+                		+ "[질문]\r\n"
+                		+ "%s")
                 .user(question)
                 .advisors(MessageChatMemoryAdvisor.builder(dbChatMemory)
                         .conversationId(String.valueOf(sessionId))
