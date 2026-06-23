@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SSAFY AI 챗봇</title>
+    <!-- style.css 는 public/ 에 그대로 두어 Vue 앱과 정적 페이지(privacy/kakao-callback)가 공유한다. -->
+    <link rel="stylesheet" href="/style.css?v=20260623" />
+    <!-- 다크모드 변환 시 깜박임 방지: 로컬스토리지에 저장된 테마를 <html>에 즉시 반영 -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem("theme") === "dark") {
+            document.documentElement.classList.add("dark");
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
