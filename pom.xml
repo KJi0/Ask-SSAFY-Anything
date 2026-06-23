@@ -19,6 +19,9 @@
     <properties>
         <java.version>21</java.version>
         <spring-ai.version>1.1.1</spring-ai.version>
+        <!-- Vue 프론트엔드 빌드용 Node/npm (frontend-maven-plugin 이 다운로드) -->
+        <node.version>v22.11.0</node.version>
+        <frontend.dir>${project.basedir}/frontend</frontend.dir>
     </properties>
 
     <dependencyManagement>
@@ -117,6 +120,77 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+
+            <!-- 1) Node/npm 을 내려받아 Vue(Vite) 프론트엔드를 빌드한다 (frontend/dist 생성). -->
+            <plugin>
+                <groupId>com.github.eirslett</groupId>
+                <artifactId>frontend-maven-plugin</artifactId>
+                <version>1.15.1</version>
+                <configuration>
+                    <workingDirectory>${frontend.dir}</workingDirectory>
+                    <!-- 다운로드한 node 는 target/ 아래에 두어 git 에서 제외되도록 한다. -->
+                    <installDirectory>${project.build.directory}</installDirectory>
+                </configuration>
+                <executions>
+                    <execution>
+                        <id>install-node-and-npm</id>
+                        <goals>
+                            <goal>install-node-and-npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <nodeVersion>${node.version}</nodeVersion>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-ci</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <arguments>ci</arguments>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>npm-build</id>
+                        <goals>
+                            <goal>npm</goal>
+                        </goals>
+                        <phase>generate-resources</phase>
+                        <configuration>
+                            <arguments>run build</arguments>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- 2) 빌드된 프론트엔드(frontend/dist)를 jar 의 static/ 으로 복사한다. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>copy-frontend-dist</id>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <!-- process-classes 에 바인딩: `mvn package` 뿐 아니라
+                             `mvn spring-boot:run`(test-compile 까지 실행)에서도 SPA 가
+                             target/classes/static 으로 복사되어 :8080 에서 그대로 서빙된다. -->
+                        <phase>process-classes</phase>
+                        <configuration>
+                            <outputDirectory>${project.build.outputDirectory}/static</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>${frontend.dir}/dist</directory>
+                                    <filtering>false</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

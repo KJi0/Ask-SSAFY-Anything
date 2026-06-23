@@ -43,7 +43,7 @@
 
 | 분류 | 기술 |
 |------|------|
-| **Frontend** | HTML, CSS, JavaScript |
+| **Frontend** | Vue 3, Vite, Pinia (CSS 재사용) |
 | **Backend** | Spring Boot, Java, MyBatis, JWT + Kakao OAuth |
 | **Database** | MySQL |
 | **Infra** | AWS EC2, Docker |
