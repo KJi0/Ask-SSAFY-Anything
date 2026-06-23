@@ -43,6 +43,10 @@ chatbot_mvp/data/_processed/
 build/
 out/
 
+# Node / Vue 프론트엔드 빌드 산출물
+frontend/node_modules/
+frontend/dist/
+
 # IDE settings
 .vscode/
 
