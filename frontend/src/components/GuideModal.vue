@@ -44,7 +44,7 @@ watch(
   <div v-if="ui.guideOpen" id="guide-modal" class="modal-overlay" @click="onOverlayClick">
     <div class="modal-card guide-card" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title">
       <div class="modal-head">
-        <h2 id="guide-modal-title">SSAFY AI 챗봇 사용 가이드</h2>
+        <h2 id="guide-modal-title">Ask SSAFY Anything! 사용 가이드</h2>
         <button id="guide-close" class="modal-close" type="button" aria-label="닫기" @click="close">×</button>
       </div>
 
