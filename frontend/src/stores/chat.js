@@ -89,7 +89,7 @@ export const useChatStore = defineStore("chat", {
         const hasActive = sessions.some((s) => s.sessionId === this.activeSessionId);
         if (selectFirst && sessions.length > 0 && !hasActive) {
           await this.loadChatSession(sessions[0].sessionId);
-        } else if (sessions.length === 0) {
+        } else if (selectFirst && sessions.length === 0) {
           this.activeSessionId = null;
           this.resetChatWindow("새 채팅을 시작해보세요.");
         }
