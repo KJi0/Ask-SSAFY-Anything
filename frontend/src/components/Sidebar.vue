@@ -16,7 +16,7 @@ function sessionTitle(session) {
     <div class="sidebar-header">
       <div>
         <p class="eyebrow">SSAFY</p>
-        <h1>AI 챗봇</h1>
+        <h1>Ask SSAFY Anything!</h1>
       </div>
       <div class="sidebar-actions">
         <button

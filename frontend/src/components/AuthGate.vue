@@ -78,7 +78,7 @@ async function onKakao() {
     <div class="auth-card">
       <div class="auth-brand">
         <p class="eyebrow">SSAFY AI 챗봇</p>
-        <h1>Ask SSAFY Anything</h1>
+        <h1>Ask SSAFY Anything!</h1>
         <p class="auth-sub">로그인하고 챗봇을 이용해보세요.</p>
       </div>
 
