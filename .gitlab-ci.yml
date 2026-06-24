@@ -7,6 +7,7 @@ deploy-ec2:
     - deploy
   script:
     - rsync -a --delete --exclude='.git' --exclude='.env' "$CI_PROJECT_DIR/" /home/ubuntu/ssafy_final_gwangju_02/
+    - cp /etc/ssafybot/.env /home/ubuntu/ssafy_final_gwangju_02/.env
     - cd /home/ubuntu/ssafy_final_gwangju_02
     - docker compose up -d --build
   only:
