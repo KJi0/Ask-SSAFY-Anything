@@ -102,6 +102,17 @@ public class BotService {
      */
     public AskResponse ask(String question, Long sessionId, String userId) {
         // 트랜잭션 1: 유저 메시지 저장
+        String augmentedQuestion = "SSAFY " + question;
+        // 트랜잭션 1: 유저 메시지 저장 — 원본 question으로 저장
+        transactionTemplate.executeWithoutResult(status ->
+                chatMessageDao.insert(ChatMessage.builder()
+                        .sessionId(sessionId).userId(userId)
+                        .role(MessageRole.USER).content(question)
+                        .build()));
+
+        // 트랜잭션 밖: 느린 RAG+LLM 파이프라인 — augmentedQuestion으로 검색/추론
+        AnswerResult result = resolveAnswer(augmentedQuestion, sessionId);
+        log.info("[RAG] source={}", result.source());
         transactionTemplate.executeWithoutResult(status ->
                 chatMessageDao.insert(ChatMessage.builder()
                         .sessionId(sessionId).userId(userId)
@@ -109,8 +120,8 @@ public class BotService {
                         .build()));
 
         // 트랜잭션 밖: 느린 RAG+LLM 파이프라인 (DB 커넥션 미점유)
-        AnswerResult result = resolveAnswer(question, sessionId);
-        log.info("[RAG] source={}", result.source());
+        // AnswerResult result = resolveAnswer(question, sessionId);
+        // log.info("[RAG] source={}", result.source());
 
         ChatMessage botMessage = ChatMessage.builder()
                 .sessionId(sessionId).userId(userId)
