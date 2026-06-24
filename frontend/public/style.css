@@ -1015,6 +1015,27 @@ input:focus {
   font-size: 13px;
 }
 
+.guide-skip-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  color: #44545f;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  user-select: none;
+}
+
+.guide-skip-row input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-width: 16px;
+  margin: 0;
+  accent-color: #00aeff;
+  cursor: pointer;
+}
+
 .dark .guide-btn {
   background: #1c272d;
   border-color: #2b3a42;
@@ -1040,6 +1061,10 @@ input:focus {
 .dark .guide-tip {
   background: #16252b;
   color: #9fb0bc;
+}
+
+.dark .guide-skip-row {
+  color: #c2cdd6;
 }
 
 @media (max-width: 760px) {

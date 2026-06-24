@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted, onBeforeUnmount } from "vue";
+import { onMounted, onBeforeUnmount, watch } from "vue";
 import { useAuthStore } from "./stores/auth";
 import { useChatStore } from "./stores/chat";
 import { useUiStore } from "./stores/ui";
@@ -12,10 +12,25 @@ const auth = useAuthStore();
 const chat = useChatStore();
 const ui = useUiStore();
 
+const GUIDE_DO_NOT_SHOW_KEY = "ssafyGuideDoNotShow";
+
 // 모바일 주소창 접힘/펼침에 입력창이 화면 밖으로 밀리지 않도록
 // 실제 보이는 높이(innerHeight)를 --app-height 로 반영.
 function setAppHeight() {
   document.documentElement.style.setProperty("--app-height", window.innerHeight + "px");
+}
+
+function canAutoOpenGuide() {
+  try {
+    return localStorage.getItem(GUIDE_DO_NOT_SHOW_KEY) !== "1";
+  } catch (e) {
+    return true;
+  }
+}
+
+function openGuideAfterLogin() {
+  if (!canAutoOpenGuide()) return;
+  ui.openGuide();
 }
 
 onMounted(() => {
@@ -27,14 +42,25 @@ onMounted(() => {
   }
 
   if (auth.isLoggedIn) {
-    // 카카오 로그인 콜백에서 돌아온 직후라면 사용자 가이드를 한 번 띄운다
+    // 사용자가 "다시 보지 않기"를 선택하지 않았다면 로그인/재접속 시 가이드를 띄운다
     if (sessionStorage.getItem("showGuideAfterLogin") === "1") {
       sessionStorage.removeItem("showGuideAfterLogin");
-      ui.openGuide();
+      openGuideAfterLogin();
+    } else {
+      openGuideAfterLogin();
     }
     chat.loadSessions();
   }
 });
+
+watch(
+  () => auth.isLoggedIn,
+  (isLoggedIn, wasLoggedIn) => {
+    if (!isLoggedIn || wasLoggedIn) return;
+    openGuideAfterLogin();
+    chat.loadSessions();
+  }
+);
 
 onBeforeUnmount(() => {
   window.removeEventListener("resize", setAppHeight);

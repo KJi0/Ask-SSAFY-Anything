@@ -1,15 +1,43 @@
 <script setup>
+import { ref, watch } from "vue";
 import { useUiStore } from "../stores/ui";
 
 const ui = useUiStore();
+const doNotShowAgain = ref(false);
+const GUIDE_DO_NOT_SHOW_KEY = "ssafyGuideDoNotShow";
+
+function getStoredDoNotShowAgain() {
+  try {
+    return localStorage.getItem(GUIDE_DO_NOT_SHOW_KEY) === "1";
+  } catch (e) {
+    return false;
+  }
+}
+
+function saveDoNotShowAgain() {
+  if (!doNotShowAgain.value) return;
+  try {
+    localStorage.setItem(GUIDE_DO_NOT_SHOW_KEY, "1");
+  } catch (e) {
+    /* localStorage 사용 불가 시 저장하지 않고 닫기만 수행 */
+  }
+}
 
 function close() {
+  saveDoNotShowAgain();
   ui.closeGuide();
 }
 
 function onOverlayClick(e) {
   if (e.target.classList.contains("modal-overlay")) close();
 }
+
+watch(
+  () => ui.guideOpen,
+  (isOpen) => {
+    if (isOpen) doNotShowAgain.value = getStoredDoNotShowAgain();
+  }
+);
 </script>
 
 <template>
@@ -53,6 +81,11 @@ function onOverlayClick(e) {
       <p class="guide-tip">
         이 가이드는 언제든 왼쪽 아래 <strong>📖 사용자 가이드</strong> 버튼으로 다시 볼 수 있습니다.
       </p>
+
+      <label class="guide-skip-row">
+        <input v-model="doNotShowAgain" type="checkbox" />
+        <span>다시 보지 않기</span>
+      </label>
 
       <button id="guide-start-btn" class="modal-submit" type="button" @click="close">챗봇 시작하기</button>
     </div>
