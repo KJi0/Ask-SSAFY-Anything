@@ -24,12 +24,12 @@ export const useChatStore = defineStore("chat", {
     addMessage(role, content) {
       const msg = { key: nextKey(), role, content, pending: false, messageId: null, rating: null, reason: null, source: null };
       this.messages.push(msg);
-      return msg;
+      return this.messages[this.messages.length - 1];
     },
     addLoadingMessage() {
       const msg = { key: nextKey(), role: "bot", content: "", pending: true, messageId: null, rating: null, reason: null, source: null };
       this.messages.push(msg);
-      return msg;
+      return this.messages[this.messages.length - 1];
     },
     resetChatWindow(message) {
       this.messages = [];
