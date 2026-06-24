@@ -1,0 +1,13 @@
+stages:
+  - deploy
+
+deploy-ec2:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client
+    - chmod 600 "$EC2_SSH_KEY"
+  script:
+    - ssh -o StrictHostKeyChecking=no -i "$EC2_SSH_KEY" "$EC2_USER@$EC2_HOST" "cd $EC2_PROJECT_PATH && git pull && docker compose up -d --build"
+  only:
+    - master
