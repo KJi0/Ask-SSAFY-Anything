@@ -24,12 +24,12 @@ export const useChatStore = defineStore("chat", {
     addMessage(role, content) {
       const msg = { key: nextKey(), role, content, pending: false, messageId: null, rating: null, reason: null, source: null };
       this.messages.push(msg);
-      return msg;
+      return this.messages[this.messages.length - 1];
     },
     addLoadingMessage() {
       const msg = { key: nextKey(), role: "bot", content: "", pending: true, messageId: null, rating: null, reason: null, source: null };
       this.messages.push(msg);
-      return msg;
+      return this.messages[this.messages.length - 1];
     },
     resetChatWindow(message) {
       this.messages = [];
@@ -89,7 +89,7 @@ export const useChatStore = defineStore("chat", {
         const hasActive = sessions.some((s) => s.sessionId === this.activeSessionId);
         if (selectFirst && sessions.length > 0 && !hasActive) {
           await this.loadChatSession(sessions[0].sessionId);
-        } else if (sessions.length === 0) {
+        } else if (selectFirst && sessions.length === 0) {
           this.activeSessionId = null;
           this.resetChatWindow("새 채팅을 시작해보세요.");
         }
