@@ -1016,10 +1016,11 @@ input:focus {
 }
 
 .guide-skip-row {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 14px;
+  justify-content: flex-end;
+  margin: 0 0 14px auto;
   color: #44545f;
   font-size: 13px;
   font-weight: 700;
