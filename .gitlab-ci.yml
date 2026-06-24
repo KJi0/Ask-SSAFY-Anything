@@ -6,6 +6,7 @@ deploy-ec2:
   tags:
     - deploy
   script:
+    - cp /home/ubuntu/ssafy_final_gwangju_02/.env .env
     - docker compose up -d --build
   only:
     - master
