@@ -6,7 +6,8 @@ deploy-ec2:
   tags:
     - deploy
   script:
-  - cp /etc/ssafybot/.env .env
-  - docker compose up -d --build
+    - rsync -a --delete --exclude='.git' --exclude='.env' "$CI_PROJECT_DIR/" /home/ubuntu/ssafy_final_gwangju_02/
+    - cd /home/ubuntu/ssafy_final_gwangju_02
+    - docker compose up -d --build
   only:
     - master
