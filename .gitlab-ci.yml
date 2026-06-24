@@ -6,8 +6,6 @@ deploy-ec2:
   tags:
     - deploy
   script:
-    - cd /home/ubuntu/ssafy_final_gwangju_02
-    - git pull
     - docker compose up -d --build
   only:
     - master
