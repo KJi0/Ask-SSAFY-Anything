@@ -79,6 +79,8 @@ https://askssafy.cloud
   <img src="docs/architecture-diagram.png" width="600">
 </p>
 
+#### *class diagram은 docs/ 아래 포함
+
 ### 동작 과정
 
 1. 사용자가 `askssafy.cloud`로 접속합니다.
