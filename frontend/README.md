@@ -15,7 +15,8 @@
 
 ```
 frontend/
-├─ index.html               # Vite 진입점 (#app + 다크모드 깜박임 방지 인라인 스크립트)
+├─ index.html               # Vite 진입점 
+|
 ├─ public/                  # 빌드 시 그대로 복사되는 정적 파일
 │  ├─ style.css             # 기존 디자인 (Vue 앱 + 아래 정적 페이지가 공유)
 │  ├─ privacy.html          # 개인정보처리방침 (정적 페이지로 유지)
