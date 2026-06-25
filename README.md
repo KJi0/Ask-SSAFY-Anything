@@ -79,6 +79,12 @@ https://askssafy.cloud
   <img src="docs/architecture-diagram.png" width="600">
 </p>
 
+> Sequence Diagram
+
+<p align="center">
+  <img src="docs/sequence-diagram.png" width="1000">
+</p>
+
 ### 동작 과정
 
 1. 사용자가 `askssafy.cloud`로 접속합니다.
