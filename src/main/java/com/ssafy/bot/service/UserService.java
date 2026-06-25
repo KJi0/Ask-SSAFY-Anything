@@ -1,6 +1,7 @@
 package com.ssafy.bot.service;
 
 import com.ssafy.bot.dao.UserDao;
+import com.ssafy.bot.dao.SocialAccountDao;
 import com.ssafy.bot.domain.AuthProvider;
 import com.ssafy.bot.domain.User;
 import com.ssafy.bot.dto.SignupRequest;
@@ -20,10 +21,12 @@ import java.util.UUID;
 public class UserService {
 
     private final UserDao userDao;
+    private final SocialAccountDao socialAccountDao;
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
-    public UserService(UserDao userDao) {
+    public UserService(UserDao userDao, SocialAccountDao socialAccountDao) {
         this.userDao = userDao;
+        this.socialAccountDao = socialAccountDao;
     }
 
     public User signup(SignupRequest request) {
@@ -71,7 +74,8 @@ public class UserService {
     }
 
     public void withdraw(String userId) {
-        userDao.softDelete(userId);
+        socialAccountDao.deleteByUserId(userId);
+        userDao.anonymizeAndSoftDelete(userId);
     }
 
     private String normalizeEmail(String email) {

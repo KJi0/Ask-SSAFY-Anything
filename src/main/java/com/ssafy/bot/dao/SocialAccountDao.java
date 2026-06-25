@@ -23,4 +23,6 @@ public interface SocialAccountDao {
     int updateTokens(SocialAccount socialAccount);
 
     int deleteById(@Param("id") Long id);
+
+    int deleteByUserId(@Param("userId") String userId);
 }
