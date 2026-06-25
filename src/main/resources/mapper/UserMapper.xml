@@ -35,9 +35,12 @@
           AND deleted_at IS NULL
     </select>
 
-    <update id="softDelete">
+    <update id="anonymizeAndSoftDelete">
         UPDATE `user`
-        SET deleted_at = CURRENT_TIMESTAMP(6)
+        SET email = CONCAT('deleted+', user_id, '@deleted.local'),
+            password = '',
+            nickname = '탈퇴회원',
+            deleted_at = CURRENT_TIMESTAMP(6)
         WHERE user_id = #{userId}
           AND deleted_at IS NULL
     </update>

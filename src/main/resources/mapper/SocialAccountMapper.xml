@@ -48,4 +48,9 @@
         WHERE id = #{id}
     </delete>
 
+    <delete id="deleteByUserId">
+        DELETE FROM social_accounts
+        WHERE user_id = #{userId}
+    </delete>
+
 </mapper>
