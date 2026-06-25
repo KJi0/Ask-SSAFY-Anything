@@ -6,6 +6,8 @@
 
 공식 자료와 실제 지원자들의 경험을 기반으로, SSAFY 준비 과정에서 필요한 정보를 빠르게 제공하는 **RAG 기반 AI 챗봇 서비스**입니다.
 
+<video controls src="docs/Ask SSAFY Anything!.mp4" title="simulation"></video>
+
 ---
 
 # 📖 프로젝트 개요
@@ -29,24 +31,63 @@ SSAFY 지원을 준비하는 과정에서 전형 정보, 캠퍼스 생활, 시�
 ## 팀 구성
 
 | 이름  | 담당             | 역할 |
-| --- | -------------- | -- |
-| 박소영 | DB, Frontend   | 팀장 |
+| --- | ------------------- | -- |
+| 박소영 | DB, Frontend, 운영   | 팀장 |
 | 곽지영 | Backend, Infra | 팀원 |
-| 김선유 | AI, 문서         | 팀원 |
+| 김선유 | spring AI + RAG 챗봇  | 팀원 |
 
 ---
 
 # ✨ 주요 기능
 
-* 이메일 회원가입 / 로그인
-* 카카오 소셜 로그인
-* JWT 기반 인증 및 인가
-* 회원 탈퇴
-* AI 챗봇 질의응답
-* 채팅 세션 저장 및 조회
-* 답변 피드백 수집
-* 사용자 건의사항 제출
-* 사용자 가이드 제공
+### 1. 이메일 및 카카오 소셜 로그인
+
+![alt text](docs/gif/feat1.gif)
+
+
+### 2. 사용자 가이드 제공
+
+![alt text](docs/gif/feat2.gif)
+
+### 3. AI 챗봇 질의응답
+
+3-1. SSAFY 관련 질문
+
+![alt text](docs/gif/feat3-1.gif)
+
+
+3-2. SSAFY와 **관련 없는 질문**
+
+![alt text](docs/gif/feat3-2.gif)
+
+
+### 4. 답변 피드백 수집
+
+![alt text](docs/gif/feat4.gif)
+
+
+### 5. 다크모드 지원
+
+![alt text](docs/gif/feat5.gif)
+
+
+### 6. 채팅 세션 저장 및 조회
+
+![alt text](docs/gif/feat6.gif)
+
+
+### 7. 사용자 건의사항 제출
+
+![alt text](docs/gif/feat7.gif)
+
+
+### 8. 회원 탈퇴
+
+![alt text](docs/gif/feat8.gif)
+
+
+▶ [전체 시연 영상 보기](docs/demo.mp4)
+
 
 ---
 
@@ -80,6 +121,11 @@ https://askssafy.cloud
 </p>
 
 #### *class diagram은 docs/ 아래 포함
+> Sequence Diagram
+
+<p align="center">
+  <img src="docs/sequence-diagram.png" width="1000">
+</p>
 
 ### 동작 과정
 
@@ -98,14 +144,9 @@ https://askssafy.cloud
 
 ---
 
-# 📅 개발 일정
+# 📅 개발 일정 (WBS)
 
-| 일정            | 내용              |
-| ------------- | --------------- |
-| 05/15 ~ 05/30 | MVP 개발          |
-| 05/31 ~ 06/05 | 배포 인프라 구축       |
-| 06/20 ~ 06/22 | MVP 배포 및 피드백 수집 |
-| 06/22 ~ 06/26 | 피드백 기반 기능 개선    |
+<img width="753" height="377" alt="Image" src="https://github.com/user-attachments/assets/8f82e884-606b-47c2-8869-713b8e7ce36c" />
 
 ---
 

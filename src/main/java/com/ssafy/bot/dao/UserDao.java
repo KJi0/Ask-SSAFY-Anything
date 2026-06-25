@@ -15,5 +15,5 @@ public interface UserDao {
 
     Optional<User> findActiveById(@Param("userId") String userId);
 
-    int softDelete(@Param("userId") String userId);
+    int anonymizeAndSoftDelete(@Param("userId") String userId);
 }
