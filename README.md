@@ -40,15 +40,54 @@ SSAFY 지원을 준비하는 과정에서 전형 정보, 캠퍼스 생활, 시�
 
 # ✨ 주요 기능
 
-* 이메일 회원가입 / 로그인
-* 카카오 소셜 로그인
-* JWT 기반 인증 및 인가
-* 회원 탈퇴
-* AI 챗봇 질의응답
-* 채팅 세션 저장 및 조회
-* 답변 피드백 수집
-* 사용자 건의사항 제출
-* 사용자 가이드 제공
+### 1. 이메일 및 카카오 소셜 로그인
+
+![alt text](docs/gif/feat1.gif)
+
+
+### 2. 사용자 가이드 제공
+
+![alt text](docs/gif/feat2.gif)
+
+### 3. AI 챗봇 질의응답
+
+3-1. SSAFY 관련 질문
+
+![alt text](docs/gif/feat3-1.gif)
+
+
+3-2. SSAFY와 **관련 없는 질문**
+
+![alt text](docs/gif/feat3-2.gif)
+
+
+### 4. 답변 피드백 수집
+
+![alt text](docs/gif/feat4.gif)
+
+
+### 5. 다크모드 지원
+
+![alt text](docs/gif/feat5.gif)
+
+
+### 6. 채팅 세션 저장 및 조회
+
+![alt text](docs/gif/feat6.gif)
+
+
+### 7. 사용자 건의사항 제출
+
+![alt text](docs/gif/feat7.gif)
+
+
+### 8. 회원 탈퇴
+
+![alt text](docs/gif/feat8.gif)
+
+
+▶ [전체 시연 영상 보기](docs/demo.mp4)
+
 
 ---
 
