@@ -6,9 +6,20 @@ deploy-ec2:
   tags:
     - deploy
   script:
-    - rsync -a --delete --exclude='.git' --exclude='.env' "$CI_PROJECT_DIR/" /home/ubuntu/ssafy_final_gwangju_02/
+    - rsync -a --delete --exclude='.git' --exclude='.env' --exclude='chatbot_mvp/chroma_data/' --exclude='chatbot_mvp/data/_processed/' "$CI_PROJECT_DIR/" /home/ubuntu/ssafy_final_gwangju_02/
     - cp /etc/ssafybot/.env /home/ubuntu/ssafy_final_gwangju_02/.env
     - cd /home/ubuntu/ssafy_final_gwangju_02
     - docker compose up -d --build
-  only:
-    - master
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "master"'
+      changes:
+        - .gitlab-ci.yml
+        - Dockerfile
+        - docker-compose.yml
+        - pom.xml
+        - setup.ps1
+        - start-dev.ps1
+        - src/**/*
+        - frontend/**/*
+        - chatbot_mvp/**/*
+    - when: never
