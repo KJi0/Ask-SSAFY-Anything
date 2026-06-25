@@ -120,6 +120,7 @@ https://askssafy.cloud
   <img src="docs/architecture-diagram.png" width="600">
 </p>
 
+#### *class diagram은 docs/ 아래 포함
 > Sequence Diagram
 
 <p align="center">
