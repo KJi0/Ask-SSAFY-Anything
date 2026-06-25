@@ -6,6 +6,8 @@
 
 공식 자료와 실제 지원자들의 경험을 기반으로, SSAFY 준비 과정에서 필요한 정보를 빠르게 제공하는 **RAG 기반 AI 챗봇 서비스**입니다.
 
+<video controls src="docs/Ask SSAFY Anything!.mp4" title="simulation"></video>
+
 ---
 
 # 📖 프로젝트 개요
