@@ -75,7 +75,9 @@ https://askssafy.cloud
 
 > Architecture Diagram
 
-![Architecture](docs/architecture-diagram.png)
+<p align="center">
+  <img src="docs/architecture-diagram.png" width="600">
+</p>
 
 ### 동작 과정
 
